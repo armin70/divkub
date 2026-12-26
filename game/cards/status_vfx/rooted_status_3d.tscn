@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://d24k8u2ns8rel"]
+
+[ext_resource type="PackedScene" uid="uid://d0ek1xw80evof" path="res://game/cards/status_vfx/rooted_card.tscn" id="1_b7t07"]
+
+[node name="RootedEffect" type="Node3D" unique_id=198899094]
+
+[node name="Rooted_Card" parent="." unique_id=217097366 instance=ExtResource("1_b7t07")]
+transform = Transform3D(2.1978788e-15, -7.0943585e-08, -0.787, -0.666, -1.225331e-07, 2.646978e-23, 5.0281603e-08, -1.623, 3.4400863e-08, 0, 0, 0)

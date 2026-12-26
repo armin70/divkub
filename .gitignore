@@ -1,0 +1,54 @@
+# Godot generated files
+.godot/
+.import/
+
+# Godot credentials
+export_credentials.cfg
+
+# Exported builds
+build/
+builds/
+export/
+exports/
+
+# Blender backup files
+*.blend1
+*.blend2
+*.blend@
+*.blend~
+
+# Temporary files
+*.tmp
+*.temp
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+# Godot cache
+.godot/
+.import/
+.mono/
+
+# Game builds
+*.apk
+*.aab
+
+# Blender backups
+*.blend1
+*.blend2
+*.blend3
+
+# System files
+Thumbs.db
+.DS_Store
+
+# Sensitive files
+.env
+.env.*
+*.keystore
+*.jks
+export_credentials.cfg

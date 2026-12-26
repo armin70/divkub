@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://game/vfx/clash_mode/clash.tscn" id="1_clash"]
+[ext_resource type="Script" path="res://game/vfx/clash_mode/clash_preview.gd" id="2_script"]
+
+[node name="ClashPreview" type="Node3D"]
+script = ExtResource("2_script")
+
+[node name="Clash" parent="." instance=ExtResource("1_clash")]
+
+[node name="CinematicCamera" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 25, 0)
+projection = 1
+current = true
+size = 10.4
+near = 0.05
+far = 120.0

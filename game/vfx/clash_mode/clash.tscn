@@ -1,0 +1,186 @@
+[gd_scene format=3 uid="uid://6oiyp6w74464"]
+
+[ext_resource type="Texture2D" uid="uid://bue7dcupg8dl5" path="res://VFX/MovingB&W.png" id="3_qoc8x"]
+[ext_resource type="Texture2D" uid="uid://wga1nglfef72" path="res://game/vfx/YellowLine.tres" id="4_iorob"]
+[ext_resource type="Texture2D" uid="uid://cg2ik4iquchki" path="res://game/vfx/BlueLine.tres" id="5_4kfi7"]
+[ext_resource type="Texture2D" uid="uid://d4ndhoivlcb6i" path="res://VFX/artist_flat/black90.png" id="6_2w1jq"]
+
+[sub_resource type="Animation" id="Animation_gdvew"]
+resource_name = "Idle"
+length = 3.0416667
+loop_mode = 1
+step = 0.041666668
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame_coords")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.041666668, 0.083333336, 0.125, 0.16666667, 0.20833334, 0.25, 0.2916667, 0.33333334, 0.375, 0.4166667, 0.45833334, 0.5, 0.5416667, 0.5833334, 0.625, 0.6666667, 0.7083334, 0.75, 0.7916667, 0.8333334, 0.875, 0.9166667, 0.9583334, 1, 1.0416667, 1.0833334, 1.125, 1.1666667, 1.2083334, 1.25, 1.2916667, 1.3333334, 1.375, 1.4166667, 1.4583334, 1.5, 1.5416667, 1.5833334, 1.625, 1.6666667, 1.7083334, 1.75, 1.7916667, 1.8333334, 1.875, 1.9166667, 1.9583334, 2, 2.0416667, 2.0833335, 2.125, 2.1666667, 2.2083335, 2.25, 2.2916667, 2.3333335, 2.375, 2.4166667, 2.4583335, 2.5, 2.5416667, 2.5833335, 2.625, 2.6666667, 2.7083335, 2.75, 2.7916667, 2.8333335, 2.875, 2.9166667, 2.9583335, 3, 3.0416667, 3.0833335, 3.125, 3.1666667, 3.2083335, 3.25, 3.2916667, 3.3333335, 3.375, 3.4166667, 3.4583335, 3.5, 3.5416667, 3.5833335, 3.625, 3.6666667, 3.7083335),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3), Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5), Vector2i(3, 5), Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6), Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7), Vector2i(0, 8), Vector2i(1, 8), Vector2i(2, 8), Vector2i(3, 8), Vector2i(0, 9), Vector2i(1, 9), Vector2i(2, 9), Vector2i(3, 9), Vector2i(0, 10), Vector2i(1, 10), Vector2i(2, 10), Vector2i(3, 10), Vector2i(0, 11), Vector2i(1, 11), Vector2i(2, 11), Vector2i(3, 11), Vector2i(0, 12), Vector2i(1, 12), Vector2i(2, 12), Vector2i(3, 12), Vector2i(0, 13), Vector2i(1, 13), Vector2i(2, 13), Vector2i(3, 13), Vector2i(0, 14), Vector2i(1, 14), Vector2i(2, 14), Vector2i(3, 14), Vector2i(0, 15), Vector2i(1, 15), Vector2i(2, 15), Vector2i(3, 15), Vector2i(0, 16), Vector2i(1, 16), Vector2i(2, 16), Vector2i(3, 16), Vector2i(0, 17), Vector2i(1, 17), Vector2i(2, 17), Vector2i(3, 17), Vector2i(0, 18), Vector2i(1, 18), Vector2i(2, 18), Vector2i(3, 18), Vector2i(0, 19), Vector2i(1, 19), Vector2i(2, 19), Vector2i(3, 19), Vector2i(0, 20), Vector2i(1, 20), Vector2i(2, 20), Vector2i(3, 20), Vector2i(0, 21), Vector2i(1, 21), Vector2i(2, 21), Vector2i(3, 21), Vector2i(0, 22), Vector2i(1, 22)]
+}
+
+[sub_resource type="Animation" id="Animation_kjtvk"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame_coords")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2i(0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_4ke0m"]
+_data = {
+&"Idle": SubResource("Animation_gdvew"),
+&"RESET": SubResource("Animation_kjtvk")
+}
+
+[sub_resource type="Animation" id="Animation_1epgm"]
+resource_name = "Idle"
+length = 1.8666667
+loop_mode = 1
+step = 0.06666667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame_coords")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.021722853, 0.044194765, 0.06666667, 0.08913859, 0.111610495, 0.1340824, 0.15655431, 0.17902622, 0.20149812, 0.22397003, 0.24644196, 0.26891387, 0.29138577, 0.31385767, 0.33632958, 0.3588015, 0.38127342, 0.40374532, 0.42621723, 0.44868913, 0.47116104, 0.49363294, 0.5161049, 0.53857684, 0.56104875, 0.58352065, 0.60599256, 0.62846446, 0.65093637, 0.67340827, 0.6958802, 0.7183521, 0.740824, 0.7632959, 0.78576785, 0.80823976, 0.83071166, 0.85318357, 0.8756555, 0.8981274, 0.9205993, 0.9430712, 0.9655431, 0.988015, 1.0104868, 1.0329587, 1.0554307, 1.0779026, 1.1003745, 1.1228464, 1.1453184, 1.1677903, 1.1902622, 1.2127341, 1.235206, 1.2576779, 1.2801498, 1.3026217, 1.3250936, 1.3475655, 1.3700374, 1.3925093, 1.4149812, 1.4374532, 1.459925, 1.482397, 1.5048689, 1.5273408, 1.5498127, 1.5722846, 1.5947565, 1.6172285, 1.6397004, 1.6621723, 1.6846442, 1.7071161, 1.729588, 1.7520599, 1.7745318, 1.7970037, 1.8194757, 1.8419476, 1.8644195),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3), Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5), Vector2i(3, 5), Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6), Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7), Vector2i(0, 8), Vector2i(1, 8), Vector2i(2, 8), Vector2i(3, 8), Vector2i(0, 9), Vector2i(1, 9), Vector2i(2, 9), Vector2i(3, 9), Vector2i(0, 10), Vector2i(1, 10), Vector2i(2, 10), Vector2i(3, 10), Vector2i(0, 11), Vector2i(1, 11), Vector2i(2, 11), Vector2i(3, 11), Vector2i(0, 12), Vector2i(1, 12), Vector2i(2, 12), Vector2i(3, 12), Vector2i(0, 13), Vector2i(1, 13), Vector2i(2, 13), Vector2i(3, 13), Vector2i(0, 14), Vector2i(1, 14), Vector2i(2, 14), Vector2i(3, 14), Vector2i(0, 15), Vector2i(1, 15), Vector2i(2, 15), Vector2i(3, 15), Vector2i(0, 16), Vector2i(1, 16), Vector2i(2, 16), Vector2i(3, 16), Vector2i(0, 17), Vector2i(1, 17), Vector2i(2, 17), Vector2i(3, 17), Vector2i(0, 18), Vector2i(1, 18), Vector2i(2, 18), Vector2i(3, 18), Vector2i(0, 19), Vector2i(1, 19), Vector2i(2, 19), Vector2i(3, 19), Vector2i(0, 20), Vector2i(1, 20), Vector2i(2, 20), Vector2i(3, 20), Vector2i(0, 21), Vector2i(1, 21), Vector2i(2, 21)]
+}
+
+[sub_resource type="Animation" id="Animation_a82wo"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame_coords")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2i(0, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_voejf"]
+_data = {
+&"Idle": SubResource("Animation_1epgm"),
+&"RESET": SubResource("Animation_a82wo")
+}
+
+[sub_resource type="Animation" id="Animation_h5nl8"]
+resource_name = "FadeIn"
+length = 0.2
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.19999999),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Color(1, 1, 1, 0), Color(1, 1, 1, 1)]
+}
+
+[sub_resource type="Animation" id="Animation_lo3do"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:modulate")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Color(1, 1, 1, 0)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_qoc8x"]
+_data = {
+&"FadeIn": SubResource("Animation_h5nl8"),
+&"RESET": SubResource("Animation_lo3do")
+}
+
+[node name="Clash" type="Node3D" unique_id=1586261871]
+
+[node name="RightCard(Clash)" type="Sprite3D" parent="." unique_id=309946631]
+transform = Transform3D(0.5, 0, 0, 0, -2.1855694e-08, 0.5, 0, -0.5, -2.1855694e-08, 4.523, 2.288, 0.109)
+texture_filter = 1
+
+[node name="LeftCard(Clash)" type="Sprite3D" parent="." unique_id=917044311]
+transform = Transform3D(0.5, 0, 0, 0, -2.1855694e-08, 0.5, 0, -0.5, -2.1855694e-08, -4.933, 2.288, 0.219)
+texture_filter = 1
+
+[node name="B&W" type="Sprite3D" parent="." unique_id=1158430822]
+transform = Transform3D(-0.007984666, -1.5789399, 4.532146e-15, 3.9994397e-08, -6.0230537e-10, -1.186, 0.91496515, -0.013779002, 5.1841706e-08, -5.624258, 1.775, 0)
+top_level = true
+texture_filter = 1
+texture = ExtResource("3_qoc8x")
+hframes = 4
+vframes = 23
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="B&W" unique_id=143491402]
+libraries/ = SubResource("AnimationLibrary_4ke0m")
+
+[node name="B&W2" type="Sprite3D" parent="." unique_id=274892011]
+transform = Transform3D(0.007984775, 1.5789399, -5.183973e-08, 0, 6.902028e-08, 1.186, -0.91496515, 0.01377919, -4.523982e-10, 5.62, 1.775, 0.15)
+top_level = true
+texture_filter = 1
+texture = ExtResource("3_qoc8x")
+hframes = 4
+vframes = 23
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="B&W2" unique_id=351861679]
+libraries/ = SubResource("AnimationLibrary_4ke0m")
+
+[node name="LineRight" type="Sprite3D" parent="." unique_id=1516823275]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 11.008, 1.861, -0.415)
+top_level = true
+texture_filter = 0
+texture = ExtResource("4_iorob")
+hframes = 4
+vframes = 23
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="LineRight" unique_id=1143192245]
+libraries/ = SubResource("AnimationLibrary_voejf")
+
+[node name="LineLeft" type="Sprite3D" parent="." unique_id=1725355755]
+transform = Transform3D(-1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -10.618, 2.881, -0.415)
+top_level = true
+texture_filter = 1
+texture = ExtResource("5_4kfi7")
+hframes = 4
+vframes = 23
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="LineLeft" unique_id=259062590]
+libraries/ = SubResource("AnimationLibrary_voejf")
+
+[node name="BlackShade" type="Sprite3D" parent="." unique_id=2023587658]
+transform = Transform3D(1.18, 0, 0, 0, -5.1579438e-08, 1.18, 0, -1.18, -5.1579438e-08, -0.504, 0.309, 0.375)
+top_level = true
+modulate = Color(1, 1, 1, 0)
+texture_filter = 1
+texture = ExtResource("6_2w1jq")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="BlackShade" unique_id=921064687]
+libraries/ = SubResource("AnimationLibrary_qoc8x")
+autoplay = &"FadeIn"

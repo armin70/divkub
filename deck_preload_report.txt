@@ -1,0 +1,36 @@
+Godot Deck Builder preload diagnostic (read-only)
+Project: C:\Users\ARMIN\Documents\RPS_DUEL_V5
+
+--- Resource dependency graph ---
+Resources examined: 260 Missing referenced files: 7
+MISSING: OldVfx/disabler/ElectricFX/script/VFXElectricBallBB.gd
+   VIA: data/deck_builder/default_deck_builder_settings.tres -> data/deck_builder/default_deck_builder_settings.tres:14 -> data/cards/disabler_rock.tres -> data/cards/disabler_rock.tres:7 -> data/vfx/disabler_activate_vfx.tres -> data/vfx/disabler_activate_vfx.tres:4 -> VFX/disabler/disabler_card.tscn -> VFX/disabler/disabler_card.tscn:3
+MISSING: OldVfx/disabler/ElectricFX/shader/electric_particle.gdshader
+   VIA: data/deck_builder/default_deck_builder_settings.tres -> data/deck_builder/default_deck_builder_settings.tres:14 -> data/cards/disabler_rock.tres -> data/cards/disabler_rock.tres:7 -> data/vfx/disabler_activate_vfx.tres -> data/vfx/disabler_activate_vfx.tres:4 -> VFX/disabler/disabler_card.tscn -> VFX/disabler/disabler_card.tscn:4
+MISSING: OldVfx/disabler/ElectricFX/shader/four_point_star.gdshader
+   VIA: data/deck_builder/default_deck_builder_settings.tres -> data/deck_builder/default_deck_builder_settings.tres:14 -> data/cards/disabler_rock.tres -> data/cards/disabler_rock.tres:7 -> data/vfx/disabler_activate_vfx.tres -> data/vfx/disabler_activate_vfx.tres:4 -> VFX/disabler/disabler_card.tscn -> VFX/disabler/disabler_card.tscn:5
+MISSING: OldVfx/disabler/VFXZapBB.gd
+   VIA: data/deck_builder/default_deck_builder_settings.tres -> data/deck_builder/default_deck_builder_settings.tres:14 -> data/cards/disabler_rock.tres -> data/cards/disabler_rock.tres:8 -> data/vfx/disabler_hit_vfx.tres -> data/vfx/disabler_hit_vfx.tres:4 -> VFX/disabler/disabling_lightning.tscn -> VFX/disabler/disabling_lightning.tscn:3
+MISSING: OldVfx/disabler/ground_impact.gdshader
+   VIA: data/deck_builder/default_deck_builder_settings.tres -> data/deck_builder/default_deck_builder_settings.tres:14 -> data/cards/disabler_rock.tres -> data/cards/disabler_rock.tres:8 -> data/vfx/disabler_hit_vfx.tres -> data/vfx/disabler_hit_vfx.tres:4 -> VFX/disabler/disabling_lightning.tscn -> VFX/disabler/disabling_lightning.tscn:5
+MISSING: OldVfx/disabler/zap.gdshader
+   VIA: data/deck_builder/default_deck_builder_settings.tres -> data/deck_builder/default_deck_builder_settings.tres:14 -> data/cards/disabler_rock.tres -> data/cards/disabler_rock.tres:8 -> data/vfx/disabler_hit_vfx.tres -> data/vfx/disabler_hit_vfx.tres:4 -> VFX/disabler/disabling_lightning.tscn -> VFX/disabler/disabling_lightning.tscn:4
+MISSING: OldVfx/disabler/zehendrew-electro-impact-528398.mp3
+   VIA: data/deck_builder/default_deck_builder_settings.tres -> data/deck_builder/default_deck_builder_settings.tres:14 -> data/cards/disabler_rock.tres -> data/cards/disabler_rock.tres:8 -> data/vfx/disabler_hit_vfx.tres -> data/vfx/disabler_hit_vfx.tres:4 -> VFX/disabler/disabling_lightning.tscn -> VFX/disabler/disabling_lightning.tscn:6
+
+--- Previously reported VFX paths (reference locations) ---
+VFX/buffer/divine_impact_shield.tscn:8: [ext_resource type="Shader" uid="uid://c0bvwe15ajr0i" path="res://VFX/disabler/ground_streaks.gdshader" id="6_3tudx"]
+VFX/buffer/shild_bede.tscn:3: [ext_resource type="Script" uid="uid://x6sgwj7ebqiq" path="res://VFX/disabler/VFXElectricBallBB.gd" id="1_bbocg"]
+VFX/disabler/disabler_card.tscn:3: [ext_resource type="Script" path="res://OldVfx/disabler/ElectricFX/script/VFXElectricBallBB.gd" id="1_h4agl"]
+VFX/disabler/disabler_card.tscn:4: [ext_resource type="Shader" uid="uid://cnei8o5g6v8w2" path="res://OldVfx/disabler/ElectricFX/shader/electric_particle.gdshader" id="2_xrfa6"]
+VFX/disabler/disabler_card.tscn:5: [ext_resource type="Shader" uid="uid://dwsj156lru0tt" path="res://OldVfx/disabler/ElectricFX/shader/four_point_star.gdshader" id="3_1ee6b"]
+VFX/disabler/disabling_lightning.tscn:3: [ext_resource type="Script" uid="uid://cc688pria0yab" path="res://OldVfx/disabler/VFXZapBB.gd" id="1_1r487"]
+VFX/disabler/disabling_lightning.tscn:4: [ext_resource type="Shader" uid="uid://1103ythdr1ic" path="res://OldVfx/disabler/zap.gdshader" id="2_6yesd"]
+VFX/disabler/disabling_lightning.tscn:5: [ext_resource type="Shader" uid="uid://tn8or0bj4pmk" path="res://OldVfx/disabler/ground_impact.gdshader" id="3_8xhth"]
+VFX/disabler/disabling_lightning.tscn:6: [ext_resource type="AudioStream" uid="uid://b0hvby55jki3k" path="res://OldVfx/disabler/zehendrew-electro-impact-528398.mp3" id="4_3htp3"]
+game/vfx/sibil_fight.tscn:3: [ext_resource type="AudioStream" uid="uid://cfn44oh4a3g3x" path="res://OldVfx/sibil/SibilFightSFX.mp3" id="1_4ktyi"]
+
+--- Duplicate GDScript global class names ---
+IntroCameraController : intro_camera_controller.gd:1, game/camera_3d.gd:1
+
+NOTE: This checks files and duplicate class names only. A shader/script can exist but fail to compile. Godot Output/Debugger still needed for those errors.

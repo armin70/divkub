@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/vfx/artist_slices/artist_sprite.gd" id="1_script"]
+
+
+[node name="black_shade" type="Sprite2D"]
+script = ExtResource("1_script")
+asset_basename = "black90.png"
+centered = true
+hframes = 1
+vframes = 1
+texture_filter = 1

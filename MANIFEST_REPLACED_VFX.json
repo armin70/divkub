@@ -1,0 +1,11 @@
+{
+  "artwork_files": 45,
+  "effect_definitions_overwritten": [
+    "data/vfx/disabler_hit_vfx.tres"
+  ],
+  "replaced_scene_paths": [
+    "VFX/sibil/sibil_fight.tscn",
+    "VFX/disabler/disabling_lightning.tscn"
+  ],
+  "removed_demo_duplicates": "CLEAN_OLD_OPTIONAL_VFX_WINDOWS.bat"
+}

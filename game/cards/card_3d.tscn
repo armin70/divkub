@@ -1,0 +1,97 @@
+[gd_scene format=3 uid="uid://dklk3d2njec5"]
+
+[ext_resource type="Script" uid="uid://d2dybtb4qsy1r" path="res://core/cards/card_3d.gd" id="1_hee7s"]
+[ext_resource type="Texture2D" uid="uid://dm4eai7dj88ca" path="res://art/CardBack.png" id="2_wwoit"]
+[ext_resource type="Texture2D" uid="uid://cqouov0wam3j3" path="res://art/cards/16.png" id="3_mdc8w"]
+[ext_resource type="Texture2D" uid="uid://dg5try55aweym" path="res://art/ui/fixed_battle_hud/mana on.png" id="4_wwoit"]
+[ext_resource type="PackedScene" uid="uid://d24k8u2ns8rel" path="res://game/cards/status_vfx/rooted_status_3d.tscn" id="5_root"]
+[ext_resource type="PackedScene" uid="uid://ixml1d441mpd" path="res://game/cards/status_vfx/disabled_card.tscn" id="6_ht6xj"]
+[ext_resource type="PackedScene" uid="uid://cepwdo8je4kfq" path="res://game/cards/status_vfx/de_buffed_card.tscn" id="7_tkf3v"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_fuxww"]
+size = Vector3(1.6, 0.01, 2.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hee7s"]
+size = Vector3(1.6, 0.07, 2.4)
+
+[sub_resource type="QuadMesh" id="QuadMesh_bml1i"]
+size = Vector2(1.3, 1.95)
+
+[node name="card_3d" type="Area3D" unique_id=162614256]
+collision_mask = 0
+script = ExtResource("1_hee7s")
+back_texture = ExtResource("2_wwoit")
+
+[node name="CardBody" type="MeshInstance3D" parent="." unique_id=2030787405]
+visible = false
+mesh = SubResource("BoxMesh_fuxww")
+
+[node name="CardArt" type="Sprite3D" parent="." unique_id=1330747358]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0.04, 0)
+pixel_size = 0.002
+alpha_cut = 1
+texture_filter = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=709102180]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015817959, 0)
+shape = SubResource("BoxShape3D_hee7s")
+
+[node name="CardName" type="Label3D" parent="." unique_id=2065700296]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0.08, 0)
+visible = false
+
+[node name="ManaLabel" type="Label3D" parent="." unique_id=1472916635]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -0.293, 0, -1.4096329)
+pixel_size = 0.008
+no_depth_test = true
+modulate = Color(0.72, 1, 1, 1)
+outline_modulate = Color(0, 0.14, 0.18, 1)
+text = "1"
+font_size = 56
+outline_size = 14
+
+[node name="mana" type="Sprite3D" parent="." unique_id=1807249731]
+transform = Transform3D(0.5, 0, 0, 0, -2.1855694e-08, 0.5, 0, -0.5, -2.1855694e-08, -0.52102184, 0, -1.3689506)
+texture = ExtResource("4_wwoit")
+
+[node name="DisabledOverlay" type="MeshInstance3D" parent="." unique_id=931473029]
+transform = Transform3D(1, 0, 0, 0, 1.1924881e-08, 1, 0, -1, 1.1924881e-08, 0, 0.08560486, 0)
+visible = false
+mesh = SubResource("QuadMesh_bml1i")
+
+[node name="DisabledLabel" type="Label3D" parent="." unique_id=2041056964]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, 0, 0.166, -0.82)
+visible = false
+pixel_size = 0.0045
+modulate = Color(0.72, 0.89, 1, 1)
+outline_modulate = Color(0.02, 0.035, 0.09, 1)
+text = "DISABLED"
+outline_size = 10
+
+[node name="ShieldBadge" type="Node3D" parent="." unique_id=1376067777]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.23900616, 0.1, -0.4387111)
+visible = false
+
+[node name="Sprite3D" type="Sprite3D" parent="ShieldBadge" unique_id=1190501965]
+unique_name_in_owner = true
+transform = Transform3D(0.02, 0, 0, 0, -8.7422775e-10, 0.02, 0, -0.02, -8.7422775e-10, -0.310722, -0.08731585, 0.7306107)
+texture = ExtResource("3_mdc8w")
+
+[node name="ShieldCount" type="Label3D" parent="ShieldBadge" unique_id=913721196]
+unique_name_in_owner = true
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, 1, 0, -1, -4.371139e-08, -0.25479344, -0.089089245, 0.73500514)
+text = "0
+"
+font_size = 12
+
+[node name="RootedEffect" parent="." unique_id=1796263766 instance=ExtResource("5_root")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0688318, 0)
+visible = false
+
+[node name="Disabled_card" parent="." unique_id=389921471 instance=ExtResource("6_ht6xj")]
+transform = Transform3D(3.4715455e-16, -1.9354081e-08, -0.787, -0.666, -7.0943585e-08, 0, 2.9111785e-08, -1.623, 9.384881e-09, 0, 0.084382415, 0)
+
+[node name="DebuffedEffect" parent="." unique_id=788267169 instance=ExtResource("7_tkf3v")]
+transform = Transform3D(3.4715455e-16, -1.9354081e-08, -0.787, -0.666, -7.0943585e-08, 0, 2.9111785e-08, -1.623, 9.384881e-09, -1.0839888e-09, 0.07280045, -0.0143830255)
+visible = false

@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/vfx/clash_mode/clash_presentation.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://game/vfx/clash_mode/clash.tscn" id="2_artist_clash"]
+
+[node name="ClashPresentation" type="CanvasLayer"]
+layer = 95
+script = ExtResource("1_script")
+
+[node name="Root" type="Control" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Dim" type="ColorRect" parent="Root"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.018, 0.023, 0.037, 0.88)
+
+[node name="StageContainer" type="SubViewportContainer" parent="Root"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+stretch = true
+
+[node name="StageViewport" type="SubViewport" parent="Root/StageContainer"]
+transparent_bg = true
+size = Vector2i(1280, 720)
+render_target_update_mode = 4
+own_world_3d = true
+
+[node name="CinematicCamera" type="Camera3D" parent="Root/StageContainer/StageViewport"]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 25, 0)
+projection = 1
+current = true
+size = 10.4
+near = 0.05
+far = 120.0
+
+# This is the ACTUAL 3D clash.tscn from the artist, with its source nodes.
+[node name="Clash" parent="Root/StageContainer/StageViewport" instance=ExtResource("2_artist_clash")]
+
+[node name="LeftResult" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchor_left = 0.10
+anchor_top = 0.82
+anchor_right = 0.43
+anchor_bottom = 0.96
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
+theme_override_font_sizes/font_size = 48
+
+[node name="RightResult" type="Label" parent="Root"]
+visible = false
+layout_mode = 1
+anchor_left = 0.57
+anchor_top = 0.82
+anchor_right = 0.90
+anchor_bottom = 0.96
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
+theme_override_font_sizes/font_size = 48
+
+[node name="ClashTitle" type="Label" parent="Root"]
+layout_mode = 1
+anchor_left = 0.3
+anchor_top = 0.03
+anchor_right = 0.7
+anchor_bottom = 0.10
+horizontal_alignment = 1
+vertical_alignment = 1
+mouse_filter = 2
+theme_override_font_sizes/font_size = 30
+text = "CLASH"

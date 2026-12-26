@@ -1,0 +1,72 @@
+[gd_scene format=3 uid="uid://p6csqfebbn1n"]
+
+[ext_resource type="Script" uid="uid://didk2wak4iglo" path="res://game/vfx/artist_slices/artist_sprite.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://wga1nglfef72" path="res://game/vfx/YellowLine.tres" id="1_w08hj"]
+
+[sub_resource type="Animation" id="Animation_1epgm"]
+resource_name = "Idle"
+length = 1.8666667
+loop_mode = 1
+step = 0.06666667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame_coords")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0.021722853, 0.044194765, 0.06666667, 0.08913859, 0.111610495, 0.1340824, 0.15655431, 0.17902622, 0.20149812, 0.22397003, 0.24644196, 0.26891387, 0.29138577, 0.31385767, 0.33632958, 0.3588015, 0.38127342, 0.40374532, 0.42621723, 0.44868913, 0.47116104, 0.49363294, 0.5161049, 0.53857684, 0.56104875, 0.58352065, 0.60599256, 0.62846446, 0.65093637, 0.67340827, 0.6958802, 0.7183521, 0.740824, 0.7632959, 0.78576785, 0.80823976, 0.83071166, 0.85318357, 0.8756555, 0.8981274, 0.9205993, 0.9430712, 0.9655431, 0.988015, 1.0104868, 1.0329587, 1.0554307, 1.0779026, 1.1003745, 1.1228464, 1.1453184, 1.1677903, 1.1902622, 1.2127341, 1.235206, 1.2576779, 1.2801498, 1.3026217, 1.3250936, 1.3475655, 1.3700374, 1.3925093, 1.4149812, 1.4374532, 1.459925, 1.482397, 1.5048689, 1.5273408, 1.5498127, 1.5722846, 1.5947565, 1.6172285, 1.6397004, 1.6621723, 1.6846442, 1.7071161, 1.729588, 1.7520599, 1.7745318, 1.7970037, 1.8194757, 1.8419476, 1.8644195),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3), Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5), Vector2i(3, 5), Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6), Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7), Vector2i(0, 8), Vector2i(1, 8), Vector2i(2, 8), Vector2i(3, 8), Vector2i(0, 9), Vector2i(1, 9), Vector2i(2, 9), Vector2i(3, 9), Vector2i(0, 10), Vector2i(1, 10), Vector2i(2, 10), Vector2i(3, 10), Vector2i(0, 11), Vector2i(1, 11), Vector2i(2, 11), Vector2i(3, 11), Vector2i(0, 12), Vector2i(1, 12), Vector2i(2, 12), Vector2i(3, 12), Vector2i(0, 13), Vector2i(1, 13), Vector2i(2, 13), Vector2i(3, 13), Vector2i(0, 14), Vector2i(1, 14), Vector2i(2, 14), Vector2i(3, 14), Vector2i(0, 15), Vector2i(1, 15), Vector2i(2, 15), Vector2i(3, 15), Vector2i(0, 16), Vector2i(1, 16), Vector2i(2, 16), Vector2i(3, 16), Vector2i(0, 17), Vector2i(1, 17), Vector2i(2, 17), Vector2i(3, 17), Vector2i(0, 18), Vector2i(1, 18), Vector2i(2, 18), Vector2i(3, 18), Vector2i(0, 19), Vector2i(1, 19), Vector2i(2, 19), Vector2i(3, 19), Vector2i(0, 20), Vector2i(1, 20), Vector2i(2, 20), Vector2i(3, 20), Vector2i(0, 21), Vector2i(1, 21), Vector2i(2, 21)]
+}
+
+[sub_resource type="Animation" id="Animation_a82wo"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame_coords")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [Vector2i(0, 0)]
+}
+
+[sub_resource type="Animation" id="Animation_y57op"]
+resource_name = "intro"
+length = 2.0
+step = 0.06666667
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:frame_coords")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.02247191, 0.04494382, 0.06741573, 0.08988764, 0.11235955, 0.13483146, 0.15730338, 0.17977528, 0.20224719, 0.2247191, 0.24719101, 0.26966292, 0.29213482, 0.31460676, 0.33707866, 0.35955057, 0.38202247, 0.40449437, 0.4269663, 0.4494382, 0.47191012, 0.49438202, 0.5168539, 0.53932583, 0.56179774, 0.58426964, 0.6067416, 0.6292135, 0.6516854, 0.6741573, 0.6966292, 0.71910113, 0.74157304, 0.76404494, 0.78651685, 0.80898875, 0.83146065, 0.8539326, 0.8764045, 0.8988764, 0.92134833, 0.94382024, 0.96629214, 0.98876405, 1.011236, 1.0337079, 1.0561798, 1.0786517, 1.1011236, 1.1235955, 1.1460674, 1.1685393, 1.1910112, 1.2134832, 1.2359551, 1.258427, 1.2808989, 1.3033708, 1.3258427, 1.3483146, 1.3707865, 1.3932585, 1.4157304, 1.4382023, 1.4606742, 1.4831461, 1.505618, 1.5280899, 1.5505618, 1.5730337, 1.5955056, 1.6179775, 1.6404494, 1.6629213, 1.6853933, 1.7078652, 1.7303371, 1.752809, 1.775281, 1.7977529, 1.8202248, 1.8426967, 1.8651686, 1.8876405, 1.9101124, 1.9325843, 1.9550562, 1.9775281),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(3, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(2, 1), Vector2i(3, 1), Vector2i(0, 2), Vector2i(1, 2), Vector2i(2, 2), Vector2i(3, 2), Vector2i(0, 3), Vector2i(1, 3), Vector2i(2, 3), Vector2i(3, 3), Vector2i(0, 4), Vector2i(1, 4), Vector2i(2, 4), Vector2i(3, 4), Vector2i(0, 5), Vector2i(1, 5), Vector2i(2, 5), Vector2i(3, 5), Vector2i(0, 6), Vector2i(1, 6), Vector2i(2, 6), Vector2i(3, 6), Vector2i(0, 7), Vector2i(1, 7), Vector2i(2, 7), Vector2i(3, 7), Vector2i(0, 8), Vector2i(1, 8), Vector2i(2, 8), Vector2i(3, 8), Vector2i(0, 9), Vector2i(1, 9), Vector2i(2, 9), Vector2i(3, 9), Vector2i(0, 10), Vector2i(1, 10), Vector2i(2, 10), Vector2i(3, 10), Vector2i(0, 11), Vector2i(1, 11), Vector2i(2, 11), Vector2i(3, 11), Vector2i(0, 12), Vector2i(1, 12), Vector2i(2, 12), Vector2i(3, 12), Vector2i(0, 13), Vector2i(1, 13), Vector2i(2, 13), Vector2i(3, 13), Vector2i(0, 14), Vector2i(1, 14), Vector2i(2, 14), Vector2i(3, 14), Vector2i(0, 15), Vector2i(1, 15), Vector2i(2, 15), Vector2i(3, 15), Vector2i(0, 16), Vector2i(1, 16), Vector2i(2, 16), Vector2i(3, 16), Vector2i(0, 17), Vector2i(1, 17), Vector2i(2, 17), Vector2i(3, 17), Vector2i(0, 18), Vector2i(1, 18), Vector2i(2, 18), Vector2i(3, 18), Vector2i(0, 19), Vector2i(1, 19), Vector2i(2, 19), Vector2i(3, 19), Vector2i(0, 20), Vector2i(1, 20), Vector2i(2, 20), Vector2i(3, 20), Vector2i(0, 21), Vector2i(1, 21), Vector2i(2, 21), Vector2i(3, 21), Vector2i(0, 22)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_gdvew"]
+_data = {
+&"Idle": SubResource("Animation_1epgm"),
+&"RESET": SubResource("Animation_a82wo"),
+&"intro": SubResource("Animation_y57op")
+}
+
+[node name="yellow_line" type="Sprite2D" unique_id=1835786263]
+texture_filter = 1
+texture = ExtResource("1_w08hj")
+hframes = 4
+vframes = 23
+script = ExtResource("1_script")
+asset_basename = "YellowLine.png"
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=443864183]
+libraries/ = SubResource("AnimationLibrary_gdvew")

@@ -1,0 +1,254 @@
+[gd_scene format=3 uid="uid://dt06ormkt8ps4"]
+
+[sub_resource type="GDScript" id="GDScript_2j5ha"]
+script/source = "extends Node3D
+## Reliable screen-space Ability Showcase for RPS_DUEL_V5.
+## Attach to MatchController3D/AbilityShowcaseAnchor. Does NOT change game rules.
+## F9 shows a face-up card manually; automatic Disabler on placement/reveal,
+## FrontShield (Buffer) when ability_used flips false -> true.
+
+@export_category(\"Independent Ability Showcase\")
+@export var enabled: bool = true
+@export var match_controller: Node3D
+@export var show_disabler_on_placement: bool = true
+@export var show_buffer_on_activation: bool = true
+@export_range(2.0, 8.0, 0.1) var camera_distance: float = 4.0
+@export_range(0.2, 2.0, 0.05) var card_scale: float = 0.95
+@export_range(0.05, 1.5, 0.05) var fly_in_seconds: float = 0.30
+@export_range(0.0, 2.0, 0.05) var hold_seconds: float = 0.65
+@export_range(0.05, 1.5, 0.05) var fly_out_seconds: float = 0.25
+
+var _tracked: Dictionary = {}
+var _queue: Array[Dictionary] = []
+var _playing: bool = false
+var _bootstrapped: bool = false
+var _warned_missing_controller: bool = false
+
+
+func _ready() -> void:
+	if match_controller == null:
+		match_controller = get_parent() as Node3D
+	# Keep the monitor and F9 available even if match logic pauses.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_process(true)
+	set_process_input(true)
+	print(\"[AnchorShowcase] READY | parent=\", get_parent().name, \" | F9 test enabled\")
+
+
+func _input(event: InputEvent) -> void:
+	if not enabled:
+		return
+	if event is InputEventKey:
+		var key: InputEventKey = event as InputEventKey
+		if key.pressed and not key.echo and key.keycode == KEY_F9:
+			print(\"[AnchorShowcase] F9 pressed\")
+			get_viewport().set_input_as_handled()
+			var views: Dictionary = _get_card_views()
+			for entry: Variant in views.values():
+				var view: Card3D = entry as Card3D
+				if not is_instance_valid(view) or not view.is_inside_tree():
+					continue
+				if view.card_instance == null or not view.is_face_up:
+					continue
+				_queue_card(view, \"F9 debug\")
+				return
+			print(\"[AnchorShowcase] F9: no face-up card found; start a match first\")
+
+
+func _get_card_views() -> Dictionary:
+	if not is_instance_valid(match_controller):
+		if not _warned_missing_controller:
+			push_warning(\"[AnchorShowcase] MatchController missing. Put this script on its AbilityShowcaseAnchor child.\")
+			_warned_missing_controller = true
+		return {}
+	var data: Variant = match_controller.get(\"card_views\")
+	if data is Dictionary:
+		return data
+	if not _warned_missing_controller:
+		push_warning(\"[AnchorShowcase] MatchController does not expose card_views.\")
+		_warned_missing_controller = true
+	return {}
+
+
+func _process(_delta: float) -> void:
+	if not enabled:
+		return
+	var views: Dictionary = _get_card_views()
+	for entry: Variant in views.values():
+		var view: Card3D = entry as Card3D
+		if not is_instance_valid(view) or not view.is_inside_tree():
+			continue
+		if view.card_instance == null or view.card_instance.definition == null:
+			continue
+		var instance: CardInstance = view.card_instance
+		var is_shown_on_board: bool = (
+			instance.zone == CardZone.Type.BOARD and view.is_face_up
+		)
+		var ability_used: bool = instance.ability_used
+		var card_id: int = instance.instance_id
+		var previous: Dictionary = _tracked.get(card_id, {
+			\"shown_on_board\": false,
+			\"ability_used\": false
+		})
+		if _bootstrapped:
+			var behavior: CardBehavior = instance.definition.behavior
+			if (
+				show_disabler_on_placement
+				and is_shown_on_board
+				and not bool(previous[\"shown_on_board\"])
+				and (behavior is DisableGestureBehavior or _card_opted_in(instance.definition))
+			):
+				_queue_card(view, \"Disabler placed/revealed\")
+			if (
+				show_buffer_on_activation
+				and ability_used
+				and not bool(previous[\"ability_used\"])
+				and behavior is FrontShieldBehavior
+			):
+				_queue_card(view, \"Buffer shield activated\")
+		_tracked[card_id] = {
+			\"shown_on_board\": is_shown_on_board,
+			\"ability_used\": ability_used
+		}
+	_bootstrapped = true
+
+
+func _card_opted_in(definition: CardDefinition) -> bool:
+	# Optional manual per-card toggle from previous instructions. Vanilla
+	# CardDefinition doesn't have this property, so inspect before calling get().
+	for prop: Dictionary in definition.get_property_list():
+		if str(prop.get(\"name\", \"\")) == \"showcase_on_placed\":
+			return bool(definition.get(\"showcase_on_placed\"))
+	return false
+
+
+func _queue_card(card: Card3D, reason: String) -> void:
+	if not is_instance_valid(card):
+		return
+	_queue.append({\"card\": weakref(card), \"reason\": reason})
+	print(\"[AnchorShowcase] QUEUED | \", reason,
+		  \" | card=\", card.card_instance.definition.card_id)
+	if not _playing:
+		_playing = true
+		_play_queue()
+
+
+func _play_queue() -> void:
+	while not _queue.is_empty():
+		var item: Dictionary = _queue.pop_front()
+		var ref: WeakRef = item[\"card\"] as WeakRef
+		var card: Card3D = ref.get_ref() as Card3D
+		if not is_instance_valid(card) or not card.is_inside_tree():
+			continue
+		await _show_visual_copy(card, str(item[\"reason\"]))
+	_playing = false
+
+
+func _show_visual_copy(source: Card3D, reason: String) -> void:
+	# The physical board card is never moved. This renders the SAME card's front
+	# texture in a dedicated CanvasLayer, so the FOV, card rotation, table mesh,
+	# and legacy 3D showcase position cannot hide the animation.
+	if not is_instance_valid(source) or source.card_instance == null:
+		return
+	if source.card_instance.definition == null:
+		return
+
+	var texture: Texture2D = source.card_instance.definition.front_texture
+	if texture == null:
+		texture = source.back_texture
+	if texture == null:
+		push_warning(\"[AnchorShowcase] NO TEXTURE for \" + str(source.card_instance.definition.card_id))
+		print(\"[AnchorShowcase] NO TEXTURE | \", source.card_instance.definition.card_id)
+		return
+
+	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
+	if viewport_size.x < 10.0 or viewport_size.y < 10.0:
+		print(\"[AnchorShowcase] INVALID VIEWPORT | size=\", viewport_size)
+		return
+
+	var texture_size: Vector2 = texture.get_size()
+	var aspect_ratio: float = 2.0 / 3.0
+	if texture_size.x > 0.0 and texture_size.y > 0.0:
+		aspect_ratio = texture_size.x / texture_size.y
+	var card_h: float = minf(viewport_size.y * 0.52, viewport_size.x * 0.38 / maxf(aspect_ratio, 0.01))
+	var card_size: Vector2 = Vector2(card_h * aspect_ratio, card_h)
+
+	var start_center: Vector2 = viewport_size * Vector2(0.5, 0.82)
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if is_instance_valid(cam) and not cam.is_position_behind(source.global_position):
+		start_center = cam.unproject_position(source.global_position)
+	# Prevent off-screen animation origins (for example opponent hand cards).
+	start_center.x = clampf(start_center.x, card_size.x * 0.15, viewport_size.x - card_size.x * 0.15)
+	start_center.y = clampf(start_center.y, card_size.y * 0.15, viewport_size.y - card_size.y * 0.15)
+	var target_center: Vector2 = viewport_size * Vector2(0.5, 0.50)
+	var start_pos: Vector2 = start_center - card_size * 0.5
+	var target_pos: Vector2 = target_center - card_size * 0.5
+
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.name = \"AbilityShowcaseScreenOverlay\"
+	layer.layer = 100
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().root.add_child(layer)
+
+	var card_image: TextureRect = TextureRect.new()
+	card_image.name = \"ShowcasedCardFront\"
+	card_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	card_image.stretch_mode = TextureRect.STRETCH_SCALE
+	card_image.texture = texture
+	card_image.size = card_size
+	card_image.pivot_offset = card_size * 0.5
+	card_image.position = start_pos
+	card_image.scale = Vector2.ONE * 0.16
+	card_image.modulate.a = 0.45
+	layer.add_child(card_image)
+
+	print(\"[AnchorShowcase] ENTER | \", reason,
+		  \" | card=\", source.card_instance.definition.card_id)
+	print(\"[AnchorShowcase] SCREEN | viewport=\", viewport_size,
+		  \" | from=\", start_center, \" | to=\", target_center,
+		  \" | image=\", texture.resource_path)
+
+	# An unbound Tween in PROCESS mode continues even when gameplay is paused.
+	# Timers, rather than tween.finished, bound the duration so the queue can't
+	# remain stuck forever if another system invalidates a Tween.
+	var move_in: Tween = get_tree().create_tween()
+	move_in.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	move_in.set_trans(Tween.TRANS_CUBIC)
+	move_in.set_ease(Tween.EASE_OUT)
+	move_in.tween_property(card_image, \"position\", target_pos, fly_in_seconds)
+	move_in.parallel().tween_property(card_image, \"scale\", Vector2.ONE * card_scale, fly_in_seconds)
+	move_in.parallel().tween_property(card_image, \"modulate:a\", 1.0, fly_in_seconds)
+	await get_tree().create_timer(fly_in_seconds + 0.04, true).timeout
+	if not is_instance_valid(card_image):
+		if is_instance_valid(layer):
+			layer.queue_free()
+		print(\"[AnchorShowcase] CARD REMOVED BEFORE HOLD\")
+		return
+	card_image.position = target_pos
+	card_image.scale = Vector2.ONE * card_scale
+	card_image.modulate.a = 1.0
+	print(\"[AnchorShowcase] SHOWING | \", reason)
+
+	if hold_seconds > 0.0:
+		await get_tree().create_timer(hold_seconds, true).timeout
+	if not is_instance_valid(card_image):
+		if is_instance_valid(layer):
+			layer.queue_free()
+		return
+
+	var move_out: Tween = get_tree().create_tween()
+	move_out.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	move_out.set_trans(Tween.TRANS_CUBIC)
+	move_out.set_ease(Tween.EASE_IN_OUT)
+	move_out.tween_property(card_image, \"position\", start_pos, fly_out_seconds)
+	move_out.parallel().tween_property(card_image, \"scale\", Vector2.ONE * 0.16, fly_out_seconds)
+	move_out.parallel().tween_property(card_image, \"modulate:a\", 0.0, fly_out_seconds)
+	await get_tree().create_timer(fly_out_seconds + 0.04, true).timeout
+	if is_instance_valid(layer):
+		layer.queue_free()
+	print(\"[AnchorShowcase] EXIT | \", reason)
+"
+
+[node name="AbilityShowcaseAnchor" type="Node3D" unique_id=1465361987]
+script = SubResource("GDScript_2j5ha")
