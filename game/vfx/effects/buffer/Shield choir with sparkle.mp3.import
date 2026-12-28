@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://cbkw00bm65g1f"
+path="res://.godot/imported/Shield choir with sparkle.mp3-09340417d0d90f76f05276e491494553.mp3str"
+
+[deps]
+
+source_file="res://game/vfx/effects/buffer/Shield choir with sparkle.mp3"
+dest_files=["res://.godot/imported/Shield choir with sparkle.mp3-09340417d0d90f76f05276e491494553.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

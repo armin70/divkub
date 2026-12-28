@@ -1,0 +1,402 @@
+[gd_scene format=3 uid="uid://bp575naukpt51"]
+
+[ext_resource type="Texture2D" uid="uid://ddlexytyeveal" path="res://world/textures/terrain/green/ground_04_color_2k.png" id="1_pbf2c"]
+[ext_resource type="Texture2D" uid="uid://oeidsvaqqnw5" path="res://world/textures/terrain/green/ground_04_ambient_occlusion_2k.png" id="2_frd6u"]
+[ext_resource type="Texture2D" uid="uid://bcrvdc85fjcoa" path="res://world/textures/terrain/green/ground_04_height_2k.png" id="3_t1soy"]
+[ext_resource type="Texture2D" uid="uid://c5eknr0b1tjan" path="res://world/textures/terrain/green/ground_04_normal_gl_2k.png" id="4_1wfp0"]
+[ext_resource type="Texture2D" uid="uid://kbp6mqcxaygo" path="res://world/textures/terrain/green/ground_04_roughness_2k.png" id="5_1q8ne"]
+[ext_resource type="Texture2D" uid="uid://c5embxv7b5c4f" path="res://world/textures/terrain/stones/ground_stones_02_basecolor_2k.png" id="6_2ux3n"]
+[ext_resource type="Texture2D" uid="uid://drokefrs2lhih" path="res://world/textures/terrain/stones/ground_stones_02_ambientOcclusion_2k.png" id="7_nn55p"]
+[ext_resource type="Texture2D" uid="uid://cb6yf760agskn" path="res://world/textures/terrain/stones/ground_stones_02_height_2k.png" id="8_e7vhg"]
+[ext_resource type="Texture2D" uid="uid://duh74qc7ki8vs" path="res://world/textures/terrain/stones/ground_stones_02_normal_gl_2k.png" id="9_50oq8"]
+[ext_resource type="Texture2D" uid="uid://u17wsfxrwux5" path="res://world/textures/terrain/stones/ground_stones_02_roughness_2k.png" id="10_toiea"]
+[ext_resource type="Texture2D" uid="uid://bqla4usiuylhm" path="res://world/textures/terrain/dirtroot/ground_with_roots_01_color_2k.png" id="11_g2nlf"]
+[ext_resource type="Texture2D" uid="uid://dld3r734lvphw" path="res://world/textures/terrain/dirtroot/ground_with_roots_01_ambient_occlusion_2k.png" id="12_72apn"]
+[ext_resource type="Texture2D" uid="uid://qmmi4wgxt5as" path="res://world/textures/terrain/dirtroot/ground_with_roots_01_height_2k.png" id="13_4drbx"]
+[ext_resource type="Texture2D" uid="uid://bfrknmdgabvas" path="res://world/textures/terrain/dirtroot/ground_with_roots_01_normal_gl_2k.png" id="14_21xj7"]
+[ext_resource type="Texture2D" uid="uid://hh86aoe72kak" path="res://world/textures/terrain/dirtroot/ground_with_roots_01_roughness_2k.png" id="15_vnpgm"]
+[ext_resource type="Texture2D" uid="uid://bf6q5grkdx4kq" path="res://world/textures/terrain/snow/snow_01_color_2k.png" id="16_vs325"]
+[ext_resource type="Texture2D" uid="uid://dkpqmmmpvsqe0" path="res://world/textures/terrain/snow/snow_01_ambient_occlusion_2k.png" id="17_wf2g5"]
+[ext_resource type="Texture2D" uid="uid://7ngo08no65ax" path="res://world/textures/terrain/snow/snow_01_height_2k.png" id="18_okykr"]
+[ext_resource type="Texture2D" uid="uid://cas3yxmpdg67u" path="res://world/textures/terrain/snow/snow_01_normal_gl_2k.png" id="19_0a7s6"]
+[ext_resource type="Texture2D" uid="uid://bbcgei8k4e52l" path="res://world/textures/terrain/snow/snow_01_roughness_2k.png" id="20_kub5d"]
+[ext_resource type="Texture2D" uid="uid://k3pqiclrej8o" path="res://world/textures/terrain/lava/lava_rocks_01_color_2k.png" id="21_wbscv"]
+[ext_resource type="Texture2D" uid="uid://dtfaho11dukpu" path="res://world/textures/terrain/lava/lava_rocks_01_ambient_occlusion_2k.png" id="22_ckc10"]
+[ext_resource type="Texture2D" uid="uid://drgl1246muj7m" path="res://world/textures/terrain/lava/lava_rocks_01_height_2k.png" id="23_h2cv2"]
+[ext_resource type="Texture2D" uid="uid://c6rkfxoon22jp" path="res://world/textures/terrain/lava/lava_rocks_01_normal_gl_2k.png" id="24_gme48"]
+[ext_resource type="Texture2D" uid="uid://5vahpiay87sw" path="res://world/textures/terrain/lava/lava_rocks_01_roughness_2k.png" id="25_ot0yo"]
+[ext_resource type="Texture2D" uid="uid://4a7wemijbdl6" path="res://world/textures/terrain/desert/desert_ground_with_rocks_01_baseColor_2k.png" id="26_ymayb"]
+[ext_resource type="Texture2D" uid="uid://c2p7hjofqpq16" path="res://world/textures/terrain/desert/desert_ground_with_rocks_01_ambientOcclusion_2k.png" id="27_u4v83"]
+[ext_resource type="Texture2D" uid="uid://c4cuumvmvk03h" path="res://world/textures/terrain/desert/desert_ground_with_rocks_01_height_2k.png" id="28_gqykn"]
+[ext_resource type="Texture2D" uid="uid://b7op38cubroqy" path="res://world/textures/terrain/desert/desert_ground_with_rocks_01_metallic_2k.png" id="29_i1l0u"]
+[ext_resource type="Texture2D" uid="uid://bll68e7ge4kbr" path="res://world/textures/terrain/desert/desert_ground_with_rocks_01_normal_gl_2k.png" id="30_v0ckc"]
+[ext_resource type="Texture2D" uid="uid://ci5td76d5cqmp" path="res://world/textures/terrain/desert/desert_ground_with_rocks_01_roughness_2k.png" id="31_kgu1l"]
+[ext_resource type="Texture2D" uid="uid://cdlm8ym03r4r5" path="res://world/textures/terrain/stonefall/ground_tiles_23_basecolor_2k.png" id="32_01ujl"]
+[ext_resource type="Texture2D" uid="uid://cforkife6j6l5" path="res://world/textures/terrain/stonefall/ground_tiles_23_ambientocclusion_2k.png" id="33_gfd40"]
+[ext_resource type="Texture2D" uid="uid://bmwbc3h4vrvu0" path="res://world/textures/terrain/stonefall/ground_tiles_23_metallic_2k.png" id="34_a5ibf"]
+[ext_resource type="Texture2D" uid="uid://bpnefbl6koxer" path="res://world/textures/terrain/stonefall/ground_tiles_23_normal_gl_2k.png" id="35_7rl2f"]
+[ext_resource type="Texture2D" uid="uid://cjk5q5gfmqpmv" path="res://world/textures/terrain/stonefall/ground_tiles_23_roughness_2k.png" id="36_gukhi"]
+[ext_resource type="Texture2D" uid="uid://c25xyq1ylfbnl" path="res://world/textures/terrain/grass_and_rocks/grass_with_rocks_01_color_2k.png" id="37_px0sl"]
+[ext_resource type="Texture2D" uid="uid://ds08mda71brb4" path="res://world/textures/terrain/grass_and_rocks/grass_with_rocks_01_ambientocclusion_2k.png" id="38_3w0my"]
+[ext_resource type="Texture2D" uid="uid://dkpyw802qkdyh" path="res://world/textures/terrain/grass_and_rocks/grass_with_rocks_01_height_2k.png" id="39_kjkwl"]
+[ext_resource type="Texture2D" uid="uid://brus7g2cu883e" path="res://world/textures/terrain/grass_and_rocks/grass_with_rocks_01_normal_gl_2k.png" id="40_axolc"]
+[ext_resource type="Texture2D" uid="uid://dgdpiy2rnupup" path="res://world/textures/terrain/grass_and_rocks/grass_with_rocks_01_roughness_2k.png" id="41_nvucw"]
+[ext_resource type="Texture2D" uid="uid://cyw0xymffpwym" path="res://world/textures/terrain/stonetile/floor_tiles_20_basecolor_2k.png" id="42_v7tpl"]
+[ext_resource type="Texture2D" uid="uid://d2uvbdv3368bb" path="res://world/textures/terrain/stonetile/floor_tiles_20_ambientocclusion_2k.png" id="43_403vq"]
+[ext_resource type="Texture2D" uid="uid://bae2gi5mjteat" path="res://world/textures/terrain/stonetile/floor_tiles_20_height_2k.png" id="44_nfi37"]
+[ext_resource type="Texture2D" uid="uid://c1xgcs8wb5uh3" path="res://world/textures/terrain/stonetile/floor_tiles_20_metallic_2k.png" id="45_t3wh1"]
+[ext_resource type="Texture2D" uid="uid://cuhbngwdlr6vh" path="res://world/textures/terrain/stonetile/floor_tiles_20_normal_gl_2k.png" id="46_2oloe"]
+[ext_resource type="Texture2D" uid="uid://bk5x76dy8i7gh" path="res://world/textures/terrain/stonetile/floor_tiles_20_roughness_2k.png" id="47_g6vqu"]
+[ext_resource type="Texture2D" uid="uid://dbrmaont0fike" path="res://world/textures/terrain/grass1/grass_01_color_2k.png" id="48_nyqrv"]
+[ext_resource type="Texture2D" uid="uid://dnu0kog5leibd" path="res://world/textures/terrain/grass1/grass_01_ambient_occlusion_2k.png" id="49_bwnp1"]
+[ext_resource type="Texture2D" uid="uid://r2qx30t6bam" path="res://world/textures/terrain/grass1/grass_01_height_2k.png" id="50_gyx2y"]
+[ext_resource type="Texture2D" uid="uid://347pgp42vwgx" path="res://world/textures/terrain/grass1/grass_01_normal_gl_2k.png" id="51_7aj32"]
+[ext_resource type="Texture2D" uid="uid://cufm5vj6pe1o8" path="res://world/textures/terrain/grass1/grass_01_roughness_2k.png" id="52_0m5sr"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mbo4x"]
+albedo_texture = ExtResource("1_pbf2c")
+metallic_specular = 0.0
+roughness_texture = ExtResource("5_1q8ne")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("4_1wfp0")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("2_frd6u")
+heightmap_enabled = true
+heightmap_texture = ExtResource("3_t1soy")
+uv1_scale = Vector3(1.5, 1.5, 1.5)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_2f3dj"]
+material = SubResource("StandardMaterial3D_mbo4x")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_r4e17"]
+albedo_color = Color(1.2033486, 1.3322645, 1.1930354, 1)
+albedo_texture = ExtResource("6_2ux3n")
+metallic_specular = 0.25
+roughness_texture = ExtResource("10_toiea")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("9_50oq8")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("7_nn55p")
+heightmap_enabled = true
+heightmap_texture = ExtResource("8_e7vhg")
+uv1_scale = Vector3(3, 3, 3)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_y57op"]
+material = SubResource("StandardMaterial3D_r4e17")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0ok1i"]
+albedo_texture = ExtResource("11_g2nlf")
+metallic_specular = 0.0
+roughness_texture = ExtResource("15_vnpgm")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("14_21xj7")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("12_72apn")
+heightmap_enabled = true
+heightmap_texture = ExtResource("13_4drbx")
+uv1_scale = Vector3(5.47, 5.47, 5.47)
+uv1_offset = Vector3(-0.345, -0.3, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_mlv25"]
+material = SubResource("StandardMaterial3D_0ok1i")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2wyq8"]
+albedo_texture = ExtResource("16_vs325")
+metallic_specular = 0.0
+roughness_texture = ExtResource("20_kub5d")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("19_0a7s6")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("17_wf2g5")
+heightmap_enabled = true
+heightmap_texture = ExtResource("18_okykr")
+uv1_scale = Vector3(7.5, 7.5, 7.5)
+uv1_offset = Vector3(-0.345, -0.3, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_a82wo"]
+material = SubResource("StandardMaterial3D_2wyq8")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gdvew"]
+albedo_texture = ExtResource("21_wbscv")
+metallic_specular = 0.25
+roughness_texture = ExtResource("25_ot0yo")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("24_gme48")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("22_ckc10")
+heightmap_enabled = true
+heightmap_texture = ExtResource("23_h2cv2")
+uv1_scale = Vector3(2.5, 2.5, 2.5)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_kjtvk"]
+material = SubResource("StandardMaterial3D_gdvew")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xrs0c"]
+albedo_texture = ExtResource("26_ymayb")
+metallic = 1.0
+metallic_specular = 0.0
+metallic_texture = ExtResource("29_i1l0u")
+roughness_texture = ExtResource("31_kgu1l")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("30_v0ckc")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("27_u4v83")
+heightmap_enabled = true
+heightmap_texture = ExtResource("28_gqykn")
+uv1_scale = Vector3(3, 3, 3)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_xljpf"]
+material = SubResource("StandardMaterial3D_xrs0c")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bfu41"]
+albedo_texture = ExtResource("32_01ujl")
+metallic = 1.0
+metallic_specular = 0.0
+metallic_texture = ExtResource("34_a5ibf")
+roughness_texture = ExtResource("36_gukhi")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("35_7rl2f")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("33_gfd40")
+heightmap_enabled = true
+heightmap_texture = ExtResource("28_gqykn")
+uv1_scale = Vector3(3, 3, 3)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_r4ag1"]
+material = SubResource("StandardMaterial3D_bfu41")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_v0wtd"]
+albedo_color = Color(0.85130984, 0.85130984, 0.85130984, 1)
+albedo_texture = ExtResource("37_px0sl")
+roughness_texture = ExtResource("41_nvucw")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("40_axolc")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("38_3w0my")
+heightmap_enabled = true
+heightmap_texture = ExtResource("39_kjkwl")
+uv1_scale = Vector3(3, 3, 3)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_sgvw8"]
+material = SubResource("StandardMaterial3D_v0wtd")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6nfnn"]
+albedo_color = Color(0.5370987, 0.5370987, 0.5370987, 1)
+albedo_texture = ExtResource("42_v7tpl")
+metallic = 1.0
+metallic_texture = ExtResource("45_t3wh1")
+roughness_texture = ExtResource("47_g6vqu")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("46_2oloe")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("43_403vq")
+heightmap_enabled = true
+heightmap_texture = ExtResource("44_nfi37")
+uv1_scale = Vector3(3.31, 3.31, 3.31)
+uv1_offset = Vector3(1.035, -0.03, 0)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_4ue30"]
+material = SubResource("StandardMaterial3D_6nfnn")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_k42av"]
+albedo_texture = ExtResource("48_nyqrv")
+metallic_specular = 0.0
+roughness_texture = ExtResource("52_0m5sr")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("51_7aj32")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("49_bwnp1")
+heightmap_enabled = true
+heightmap_texture = ExtResource("50_gyx2y")
+uv1_scale = Vector3(3.31, 3.31, 3.31)
+uv1_offset = Vector3(1.035, -0.03, 0)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_gr8w0"]
+material = SubResource("StandardMaterial3D_k42av")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_673bd"]
+material = SubResource("StandardMaterial3D_mbo4x")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_qkkh2"]
+material = SubResource("StandardMaterial3D_0ok1i")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_vxglm"]
+material = SubResource("StandardMaterial3D_2wyq8")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_j4bwh"]
+material = SubResource("StandardMaterial3D_r4e17")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ksmap"]
+material = SubResource("StandardMaterial3D_gdvew")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_ygd8o"]
+material = SubResource("StandardMaterial3D_xrs0c")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_akjxb"]
+material = SubResource("StandardMaterial3D_bfu41")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_vrx01"]
+material = SubResource("StandardMaterial3D_v0wtd")
+size = Vector2(12, 12)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1uevf"]
+albedo_color = Color(0.5370987, 0.5370987, 0.5370987, 1)
+albedo_texture = ExtResource("42_v7tpl")
+metallic = 1.0
+metallic_texture = ExtResource("45_t3wh1")
+roughness_texture = ExtResource("47_g6vqu")
+normal_enabled = true
+normal_scale = 16.0
+normal_texture = ExtResource("46_2oloe")
+ao_enabled = true
+ao_light_affect = 1.0
+ao_texture = ExtResource("43_403vq")
+heightmap_enabled = true
+heightmap_texture = ExtResource("44_nfi37")
+uv1_scale = Vector3(3.31, 3.31, 3.31)
+uv1_offset = Vector3(1.69, 0.375, 0)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_tc087"]
+material = SubResource("StandardMaterial3D_1uevf")
+size = Vector2(12, 12)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_73205"]
+material = SubResource("StandardMaterial3D_k42av")
+size = Vector2(12, 12)
+
+[node name="GROUNDS" type="Node3D" unique_id=1266202592]
+
+[node name="ground_GreenPlants_L" type="MeshInstance3D" parent="." unique_id=2043132841]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_2f3dj")
+
+[node name="ground_Stones_L" type="MeshInstance3D" parent="." unique_id=1716119917]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_y57op")
+
+[node name="ground_DirtRoot_L" type="MeshInstance3D" parent="." unique_id=172601038]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_mlv25")
+
+[node name="ground3_Snow_L" type="MeshInstance3D" parent="." unique_id=1987406568]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_a82wo")
+
+[node name="ground_Lava_Rocks_L" type="MeshInstance3D" parent="." unique_id=227428625]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_kjtvk")
+
+[node name="ground_Desert_L" type="MeshInstance3D" parent="." unique_id=1882691970]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+mesh = SubResource("PlaneMesh_xljpf")
+
+[node name="ground_StoneFall_L" type="MeshInstance3D" parent="." unique_id=611762530]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_r4ag1")
+
+[node name="ground_Grass&Rocks_L" type="MeshInstance3D" parent="." unique_id=1351577107]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_sgvw8")
+
+[node name="ground_Stone_Tiles_L" type="MeshInstance3D" parent="." unique_id=1430134763]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_4ue30")
+
+[node name="ground_Grass1_L" type="MeshInstance3D" parent="." unique_id=2117743760]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, -8.66648, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_gr8w0")
+
+[node name="ground_GreenPlants_R" type="MeshInstance3D" parent="." unique_id=1165844286]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_673bd")
+
+[node name="ground_DirtRoot_R" type="MeshInstance3D" parent="." unique_id=828554860]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_qkkh2")
+
+[node name="ground3_Snow_R" type="MeshInstance3D" parent="." unique_id=1895697719]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_vxglm")
+
+[node name="ground_Stones_R" type="MeshInstance3D" parent="." unique_id=1443825516]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_j4bwh")
+
+[node name="ground_Lava_Rocks_R" type="MeshInstance3D" parent="." unique_id=85862126]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_ksmap")
+
+[node name="ground_Desert_R" type="MeshInstance3D" parent="." unique_id=39248138]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_ygd8o")
+
+[node name="ground_StoneFall_R" type="MeshInstance3D" parent="." unique_id=773550682]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_akjxb")
+
+[node name="ground_Grass&Rocks_R" type="MeshInstance3D" parent="." unique_id=1299946879]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+mesh = SubResource("PlaneMesh_vrx01")
+
+[node name="ground_Stone_Tiles_R" type="MeshInstance3D" parent="." unique_id=338181342]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_tc087")
+
+[node name="ground_Grass1_R" type="MeshInstance3D" parent="." unique_id=819564606]
+transform = Transform3D(1.2054762, 0, 0, 0, 1, 0, 0, 0, 1.2054762, 8.682393, -0.043472648, 7.274234)
+visible = false
+mesh = SubResource("PlaneMesh_73205")
