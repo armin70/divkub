@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://cne6iddp15aiv" path="res://core/cards/behaviors/credit_card_behavior.gd" id="1_mhx62"]
 [ext_resource type="Texture2D" uid="uid://bwqb40pt20dxs" path="res://assets/cards/9.png" id="2_mhx62"]
 [ext_resource type="Script" uid="uid://bfa6ofr3bgyvd" path="res://core/cards/card_definition.gd" id="3_n22ru"]
+[ext_resource type="Resource" path="res://data/vfx/credit_card_vfx.tres" id="vfx"]
 
 [sub_resource type="Resource" id="Resource_m6jbo"]
 script = ExtResource("1_mhx62")
@@ -16,5 +17,6 @@ gesture = 1
 mana_cost = 2
 rarity = 1
 front_texture = ExtResource("2_mhx62")
+ability_vfx = ExtResource("vfx")
 behavior = SubResource("Resource_m6jbo")
 metadata/_custom_type_script = "uid://bfa6ofr3bgyvd"

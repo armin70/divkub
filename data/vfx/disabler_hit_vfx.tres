@@ -7,4 +7,4 @@
 script = ExtResource("1_vfx")
 scene = ExtResource("2_scene")
 spawn_target = 1
-animation_name = &"main"
+animation_name = &"hit"

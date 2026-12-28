@@ -6,5 +6,5 @@
 [resource]
 script = ExtResource("1_w4iah")
 scene = ExtResource("1_yvuh3")
-animation_name = &"div"
+animation_name = &"D"
 metadata/_custom_type_script = "uid://bkksl8ddhyoyx"

@@ -16,7 +16,7 @@ extends Node3D
 func play_vfx(
 	definition: CardVFXDefinition,
 	source_card: Card3D = null,
-	target_card: Card3D = null
+	target_card: Node3D = null
 ) -> float:
 	if definition == null:
 		return 0.0
@@ -116,7 +116,7 @@ func play_vfx(
 func get_spawn_transform(
 	definition: CardVFXDefinition,
 	source_card: Card3D = null,
-	target_card: Card3D = null
+	target_card: Node3D = null
 ) -> Transform3D:
 	if definition == null:
 		return global_transform
@@ -133,7 +133,7 @@ func get_spawn_transform(
 
 func _resolve_runtime_parent(
 	source_card: Card3D,
-	target_card: Card3D
+	target_card: Node3D
 ) -> Node3D:
 	if (
 		is_instance_valid(runtime_root)
@@ -169,7 +169,7 @@ func _resolve_runtime_parent(
 func _get_spawn_transform(
 	definition: CardVFXDefinition,
 	source_card: Card3D,
-	target_card: Card3D
+	target_card: Node3D
 ) -> Transform3D:
 	match definition.spawn_target:
 		CardVFXDefinition.SpawnTarget.SOURCE_CARD:
@@ -245,8 +245,7 @@ func _detect_instance_duration(
 		var animation_player := node as AnimationPlayer
 		var animation_name: StringName = _choose_animation_name(
 			animation_player,
-			definition.animation_name,
-			false
+			definition.animation_name
 		)
 
 		if animation_name == &"":
@@ -349,8 +348,7 @@ func _start_instance(
 		var animation_player := node as AnimationPlayer
 		var animation_name: StringName = _choose_animation_name(
 			animation_player,
-			definition.animation_name,
-			true
+			definition.animation_name
 		)
 
 		if animation_name == &"":
@@ -444,23 +442,12 @@ func _start_instance(
 
 func _choose_animation_name(
 	animation_player: AnimationPlayer,
-	requested_name: StringName,
-	warn_if_missing: bool = true
+	requested_name: StringName
 ) -> StringName:
-	if (
-		requested_name != &""
-		and animation_player.has_animation(requested_name)
-	):
-		return requested_name
-
-	if requested_name != &"" and warn_if_missing:
-		push_warning(
-			"VFX animation not found: %s | available: %s"
-			% [
-				requested_name,
-				animation_player.get_animation_list()
-			]
-		)
+	# A named master track may drive a second AnimationPlayer (Div). Do not
+	# launch that player's first clip concurrently with the director.
+	if requested_name != &"":
+		return requested_name if animation_player.has_animation(requested_name) else &""
 
 	var autoplay_name: StringName = animation_player.autoplay
 

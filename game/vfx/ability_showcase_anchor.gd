@@ -41,6 +41,10 @@ var _warned_missing_controller: bool = false
 
 
 func _ready() -> void:
+	if not enabled:
+		set_process(false)
+		set_process_input(false)
+		return
 	if match_controller == null:
 		match_controller = get_parent() as Node3D
 	process_mode = Node.PROCESS_MODE_ALWAYS

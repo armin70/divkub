@@ -45,6 +45,8 @@ func on_start_combat(
 
 	# یک Shield اضافه می‌شود و می‌تواند Stack شود.
 	target_card.shield_count += 1
+	if context.engine != null:
+		context.engine.card_shield_granted.emit(context.source_card.instance_id, target_card.instance_id)
 
 	# قدرت این CardInstance برای همیشه مصرف شد.
 	source_card.ability_used = true

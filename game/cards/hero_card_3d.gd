@@ -601,7 +601,7 @@ func _wait_for_inspect_hold(
 	_inspect_press_active = false
 	_inspect_press_serial += 1
 
-	# A long press on ANY visible Hero opens just the first (built-in) ability.
+	# A long press on ANY visible Hero opens its skill list.
 	# Other card types keep their original inspect flow.
 	if card_instance != null and card_instance.is_hero():
 		_open_first_ability_popup()

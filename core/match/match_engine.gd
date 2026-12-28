@@ -12,6 +12,7 @@ signal afrasiab_poison_inserted(
 )
 
 const META_SKILLS = preload("res://meta/champion_skill_catalog.gd")
+signal card_shield_granted(source_id: int, target_id: int)
 signal meta_skill_triggered(player_id, skill_id, summary)
 
 const BOARD_MOVE_MANA_COST: int = 1

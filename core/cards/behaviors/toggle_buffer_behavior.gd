@@ -82,6 +82,8 @@ func _grant_random_friendly_shield(
 		return
 
 	target.shield_count += 1
+	if context.engine != null:
+		context.engine.card_shield_granted.emit(context.source_card.instance_id, target.instance_id)
 	print(
 		"TOGGLE BUFFER SHIELD | source=", context.source_card.definition.display_name,
 		" | target=", target.definition.display_name,

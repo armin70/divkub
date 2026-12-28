@@ -1169,7 +1169,7 @@ func _apply_online_hero_active_authoritatively(
 
 
 func _on_hero_active_power_requested() -> void:
-	if interaction_locked or engine == null:
+	if interaction_locked or is_showcasing_ability() or engine == null:
 		return
 
 	if online_mode:
@@ -1209,12 +1209,17 @@ func _on_meta_skill_triggered(player_id: int, skill_id: String, detail: String) 
 
 # Skills never execute online until the server validates loadouts and actions.
 func _on_meta_skill_requested(skill_id: String) -> void:
-	if online_mode or interaction_locked or engine == null:
+	if online_mode or interaction_locked or is_showcasing_ability() or engine == null:
 		return
 	if not engine.activate_meta_skill(local_player_id, skill_id):
 		return
-	if is_instance_valid(hero_power_control):
-		hero_power_control.show_meta_feedback("Skill: " + skill_id.replace("_", " "))
+	# Keep the trigger's feedback (especially Eye of Toran's revealed gesture).
+	if skill_id == "hunger":
+		_spawn_missing_local_hand_cards()
+		_refresh_hand_positions()
+	elif skill_id == "trickster":
+		_sync_visual_state()
+	_refresh_pile_entities()
 	_rebuild_visual_board_slots_from_state()
 	_refresh_board_shield_visuals(true)
 	hud.refresh(state, local_player_id)
@@ -3293,7 +3298,7 @@ func _get_cards_not_in_snapshot(
 
 
 func _on_end_turn_pressed() -> void:
-	if interaction_locked:
+	if interaction_locked or is_showcasing_ability():
 		return
 
 	if (
@@ -4953,7 +4958,7 @@ func _start_card_drag(
 	card_view: Variant,
 	screen_position: Vector2
 ) -> void:
-	if dragged_card != null:
+	if dragged_card != null or is_showcasing_ability():
 		return
 
 	if interaction_locked:
@@ -5009,6 +5014,10 @@ func _start_card_drag(
 		tutorial_controller.notify_drag_started(card)
 
 func _input(event: InputEvent) -> void:
+	# Let the modal consume taps without toggling the hand underneath it.
+	var inspector := get_tree().root.get_node_or_null("HeroFirstAbilityPopup") as CanvasLayer
+	if inspector != null and inspector.visible:
+		return
 	if OS.is_debug_build() and event is InputEventKey:
 		var key: InputEventKey = event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_F8:
@@ -6874,7 +6883,7 @@ func _refresh_board_disabled_visuals(
 					hit_duration = vfx_manager.play_vfx(
 						source_card.definition.target_vfx,
 						_safe_vfx_card_view(source_view),
-						_safe_vfx_card_view(card_view)
+						card_view
 					)
 
 				longest_hit_duration = maxf(
@@ -6969,7 +6978,9 @@ func _start_animated_combat() -> void:
 		online_battle_apply_index = 0
 		seed(maxi(1, online_battle_seed))
 
-	var pending_front_shields: Array[Dictionary] = _collect_front_shield_activations()
+	_pending_shield_vfx.clear()
+	if not engine.card_shield_granted.is_connected(_queue_shield_vfx):
+		engine.card_shield_granted.connect(_queue_shield_vfx)
 	var sequence: BattleSequence = engine.begin_combat()
 
 	if sequence == null:
@@ -6984,7 +6995,7 @@ func _start_animated_combat() -> void:
 
 	await _sync_visual_state()
 	# Shield-givers activate ONCE when begin_combat applies their buff.
-	await _play_front_shield_activations(pending_front_shields)
+	await _play_pending_shields()
 
 	_refresh_board_disabled_visuals(false)
 	_refresh_battle_scores()
@@ -7002,6 +7013,7 @@ func _start_animated_combat() -> void:
 	# BattleResolver still owns all combat rules. This controller only groups
 	# the already-created BattleActs so the animation is faster and clearer.
 	await _play_grouped_combat_sequence(sequence)
+	await _play_pending_shields()
 
 	# تمام Clashهای هر دو بازیکن کامل محاسبه شده‌اند.
 	# حالا برای اولین بار اختلاف نهایی را بررسی می‌کنیم.
@@ -7299,6 +7311,7 @@ func _play_dealer_row_combat_phase(
 		_refresh_battle_scores()
 
 	await _restore_lifted_cards(original_positions)
+	await _play_pending_shields()
 
 
 func _build_dealer_regular_waves_for_row(
@@ -7551,6 +7564,7 @@ func _play_pvp_row_combat_phase(
 		await _play_overlapped_pvp_acts(row_acts)
 
 	await _restore_lifted_cards(original_positions)
+	await _play_pending_shields()
 
 
 func _play_overlapped_pvp_acts(
@@ -7885,6 +7899,7 @@ func _animate_player_vs_dealer_wave(
 		var dealer_position: Vector3 = \
 			dealer_view.global_position
 
+		_play_credit_boost(act.attacker, act.defender, act.attacker_outcome)
 		# Dealer combat must read as an attack ON the Dealer, not as a PvP
 		# midpoint clash. Stop almost on top of the Dealer card.
 		var hit_position: Vector3 = dealer_position.lerp(
@@ -8706,6 +8721,45 @@ func _clash_texture_from_card_view(view: Node3D) -> Texture2D:
 	return null
 
 
+const KILLER_SMOKE := preload("res://game/vfx/effects/killer/killer_smoke.tscn")
+
+func _clash_overlay(sprite: Sprite3D, view: Node3D, act: BattleAct) -> Node3D:
+	if not view.get("is_face_up"):
+		return null
+	var card: CardInstance = view.get("card_instance")
+	if card == null:
+		return null
+	if card.is_hero():
+		var art := view.get_node_or_null("CardArt") as Sprite3D
+		var hp := view.get_node_or_null("HeroHPLabel") as Label3D
+		if art == null or hp == null:
+			return null
+		# Map this hero's authored badge position into the enlarged artwork.
+		var label := hp.duplicate() as Label3D
+		sprite.add_child(label)
+		var ratio := sprite.pixel_size / art.pixel_size
+		var art_to_clash := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * ratio), Vector3.ZERO)
+		label.transform = art_to_clash * art.global_transform.affine_inverse() * hp.global_transform
+		label.text = str(maxi(0, card.hero_health))
+		label.no_depth_test = true
+		label.render_priority = 12
+		label.outline_render_priority = 11
+		label.visible = true
+		return label
+	var winner := act.attacker if card == act.defender else act.defender
+	var outcome := act.attacker_outcome if card == act.defender else act.defender_outcome
+	if outcome != BattleAct.Outcome.WIN or not _is_destruction_killer(winner):
+		return null
+	var smoke := KILLER_SMOKE.instantiate() as Sprite3D
+	sprite.add_child(smoke)
+	smoke.position.z = 0.1
+	smoke.pixel_size = sprite.pixel_size * sprite.texture.get_height() * smoke.vframes / float(smoke.texture.get_height())
+	var animation := smoke.get_node("AnimationPlayer") as AnimationPlayer
+	animation.speed_scale = animation.get_animation("Play").length / maxf(0.1, clash_show_duration_seconds)
+	animation.play("Play")
+	return smoke
+
+
 func _play_special_clash_for_act(
 	act: BattleAct,
 	first_view: Node3D,
@@ -8741,6 +8795,8 @@ func _play_special_clash_for_act(
 	# position, rotation, scale, pixel_size, camera or animation tracks.
 	left_card.texture = left_texture
 	right_card.texture = right_texture
+	var left_overlay := _clash_overlay(left_card, left_view, act)
+	var right_overlay := _clash_overlay(right_card, right_view, act)
 	clash.visible = true
 	for path: String in [
 		"B&W/AnimationPlayer",
@@ -8754,9 +8810,23 @@ func _play_special_clash_for_act(
 			animation.play("Idle")
 	print("[CLASH] Existing scene is visible; card textures assigned; no transforms changed.")
 	await get_tree().create_timer(clash_show_duration_seconds).timeout
+	for overlay in [left_overlay, right_overlay]:
+		if is_instance_valid(overlay):
+			overlay.hide()
+			overlay.queue_free()
 	if is_instance_valid(clash):
 		clash.visible = false
 	return true
+
+
+func _play_credit_boost(source: CardInstance, other: CardInstance, outcome: int) -> void:
+	if outcome != BattleAct.Outcome.WIN or not (source.definition.behavior is CreditCardBehavior):
+		return
+	if source.turn_played != state.turn_number or other.get_gesture() != CardGesture.Type.SCISSORS:
+		return
+	var view := _safe_vfx_card_view(card_views.get(source.instance_id))
+	if view != null and view.is_face_up:
+		_play_card_ability_vfx(source, view)
 
 
 func _animate_player_clash(
@@ -8795,6 +8865,8 @@ func _animate_player_clash(
 		)
 		return
 
+	_play_credit_boost(act.attacker, act.defender, act.attacker_outcome)
+	_play_credit_boost(act.defender, act.attacker, act.defender_outcome)
 	if _should_show_special_clash(act):
 		var played: bool = await _play_special_clash_for_act(
 			act, first_view, second_view
@@ -9548,6 +9620,10 @@ var _ability_showcase_next_ticket: int = 0
 var _ability_showcase_serving_ticket: int = 0
 
 
+func is_showcasing_ability() -> bool:
+	return _ability_showcase_next_ticket != _ability_showcase_serving_ticket
+
+
 func _ability_showcase_take_turn() -> void:
 	var ticket: int = _ability_showcase_next_ticket
 	_ability_showcase_next_ticket += 1
@@ -9571,10 +9647,9 @@ func _ability_showcase_destination() -> Transform3D:
 	var configured_pose: Transform3D = Transform3D(config_basis, ability_showcase_position)
 
 	if is_instance_valid(ability_showcase_anchor) and ability_showcase_anchor.is_inside_tree():
-		# A blank new Node3D should not silently override your Inspector pose.
-		if ability_showcase_anchor.transform.is_equal_approx(Transform3D.IDENTITY):
-			ability_showcase_anchor.global_transform = configured_pose
-		configured_pose = ability_showcase_anchor.global_transform
+		# Never move children of the anchor to create a temporary card pose.
+		if not ability_showcase_anchor.transform.is_equal_approx(Transform3D.IDENTITY):
+			configured_pose = ability_showcase_anchor.global_transform
 
 	if not ability_showcase_camera_safe:
 		return configured_pose
@@ -9626,17 +9701,19 @@ func _ability_showcase_enter(card_view: Card3D) -> Dictionary:
 	if not is_instance_valid(card_view) or not card_view.is_inside_tree():
 		print('[AbilityShowcase] SKIP: card view missing/not in SceneTree')
 		return snapshot
-	if not card_view.is_visible_in_tree():
+	if not card_view.is_face_up or not card_view.is_visible_in_tree():
 		print('[AbilityShowcase] SKIP: card view is hidden')
 		return snapshot
 
 	await _ability_showcase_take_turn()
-	if not is_instance_valid(card_view) or not card_view.is_inside_tree():
+	if not is_instance_valid(card_view) or not card_view.is_inside_tree() or not card_view.is_face_up or not card_view.is_visible_in_tree():
 		_ability_showcase_release_turn()
 		print('[AbilityShowcase] SKIP: card view was removed from SceneTree')
 		return snapshot
 	snapshot['acquired'] = true
 	snapshot['original'] = card_view.global_transform
+	snapshot['pickable'] = card_view.input_ray_pickable
+	card_view.input_ray_pickable = false
 	if ability_showcase_debug_log:
 		print('[AbilityShowcase] ENTER | card=', card_view.card_instance.definition.card_id
 			if card_view.card_instance != null and card_view.card_instance.definition != null else '(unknown)',
@@ -9664,6 +9741,8 @@ func _ability_showcase_exit(card_view: Card3D, snapshot: Dictionary) -> void:
 			snapshot.get('original', Transform3D.IDENTITY), ability_showcase_fly_out
 		).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 		await restore.finished
+		if is_instance_valid(card_view):
+			card_view.input_ray_pickable = snapshot.get('pickable', true)
 	_ability_showcase_release_turn()
 	if ability_showcase_debug_log:
 		print('[AbilityShowcase] EXIT | returned to original position')
@@ -9705,75 +9784,55 @@ func _play_placement_effects_with_showcase(card_view: Variant) -> void:
 	if def == null:
 		return
 
-	# This patch is intentionally specific: Disabler triggers on placement/reveal.
-	# Other behavior types do NOT trigger a showcase just by being placed.
-	if not ability_showcase_enabled or not (def.behavior is DisableGestureBehavior):
-		var regular_duration: float = _play_card_placed_vfx(source)
-		await _play_card_placement_disable_sequence(source, regular_duration)
+	if not source.is_face_up or not source.is_visible_in_tree():
 		return
-
-	print('[AbilityShowcase] TRIGGER Disabler | ', def.card_id)
-	var snapshot: Dictionary = await _ability_showcase_enter(source)
+	# A buffer earns its effect on the first successful shield, not on placement.
+	if ability_showcase_enabled and (def.behavior is FrontShieldBehavior or def.behavior is ToggleBufferBehavior):
+		return
+	var raise_card := ability_showcase_enabled and def.placed_vfx != null and (
+		def.showcase_on_placed or def.behavior is DisableGestureBehavior or def.behavior is TacticalBombBehavior
+	)
+	var snapshot: Dictionary = {}
+	if raise_card:
+		snapshot = await _ability_showcase_enter(source)
+		if not snapshot.get("acquired", false):
+			return
 	if is_instance_valid(source) and source.is_inside_tree():
-		var self_duration: float = _play_card_placed_vfx(source)
-		if self_duration > 0.0:
-			await get_tree().create_timer(self_duration).timeout
-		var target_duration: float = _refresh_board_disabled_visuals(true)
-		if target_duration > 0.0:
-			await get_tree().create_timer(target_duration).timeout
+		var duration := _play_card_placed_vfx(source)
+		if def.behavior is DisableGestureBehavior:
+			await _play_card_placement_disable_sequence(source, duration)
+		elif raise_card and duration > 0.0:
+			await get_tree().create_timer(duration).timeout
 	await _ability_showcase_exit(source, snapshot)
 
 
-func _collect_front_shield_activations() -> Array[Dictionary]:
-	var activations: Array[Dictionary] = []
-	if state == null:
-		return activations
-	for player_id: int in [1, 2]:
-		var player: PlayerState = state.get_player(player_id)
-		if player == null:
-			continue
-		for back_slot: int in [
-			SlotID.Type.BACK_LEFT,
-			SlotID.Type.BACK_MIDDLE_0,
-			SlotID.Type.BACK_MIDDLE_1,
-			SlotID.Type.BACK_RIGHT
-		]:
-			var source: CardInstance = player.board.get_card(back_slot)
-			if source == null or source.definition == null or source.ability_used:
-				continue
-			var behavior: FrontShieldBehavior = source.definition.behavior as FrontShieldBehavior
-			if behavior == null:
-				continue
-			var front_slot: int = behavior._get_front_slot(back_slot)
-			if not SlotID.is_valid(front_slot):
-				continue
-			var target: CardInstance = player.board.get_card(front_slot)
-			if target != null:
-				activations.append({"source_id": source.instance_id, "target_id": target.instance_id})
-	return activations
+# Buffer cards choose their targets in the engine, sometimes randomly. Record
+# the actual grant, then animate after the current row's attack tweens finish.
+var _pending_shield_vfx: Array[Vector2i] = []
+
+func _queue_shield_vfx(source_id: int, target_id: int) -> void:
+	if ability_showcase_enabled:
+		_pending_shield_vfx.append(Vector2i(source_id, target_id))
 
 
-func _play_front_shield_activations(activations: Array[Dictionary]) -> void:
-	if not ability_showcase_enabled:
-		return
-	if ability_showcase_debug_log:
-		print('[AbilityShowcase] Pending Buffer activations=', activations.size())
-	for entry: Dictionary in activations:
-		var source_id: int = int(entry.get('source_id', -1))
-		var target_id: int = int(entry.get('target_id', -1))
-		var source_card: CardInstance = _find_board_card_by_instance_id(source_id)
-		if source_card == null or not source_card.ability_used or source_card.definition == null:
-			if ability_showcase_debug_log:
-				print('[AbilityShowcase] SKIP Buffer: source not found/ability not used | ', source_id)
+func _play_pending_shields() -> void:
+	while not _pending_shield_vfx.is_empty():
+		var pair: Vector2i = _pending_shield_vfx.pop_front()
+		var source_id := pair.x
+		var target_id := pair.y
+		var source_card := _find_board_card_by_instance_id(source_id)
+		if source_card == null or source_card.definition == null:
 			continue
 		var source_view: Card3D = card_views.get(source_id, null) as Card3D
-		var target_view: Card3D = card_views.get(target_id, null) as Card3D
+		var target_view := card_views.get(target_id) as Node3D
 		if not is_instance_valid(source_view) or not is_instance_valid(target_view):
 			if ability_showcase_debug_log:
 				print('[AbilityShowcase] SKIP Buffer: source/target view unavailable')
 			continue
 		print('[AbilityShowcase] TRIGGER Buffer | ', source_card.definition.card_id)
 		var snapshot: Dictionary = await _ability_showcase_enter(source_view)
+		if not snapshot.get("acquired", false):
+			continue
 		if is_instance_valid(source_view) and source_view.is_inside_tree() and _vfx_manager_is_ready():
 			var source_vfx: CardVFXDefinition = source_card.definition.ability_vfx
 			if source_vfx == null:
@@ -9781,7 +9840,7 @@ func _play_front_shield_activations(activations: Array[Dictionary]) -> void:
 			var self_duration: float = vfx_manager.play_vfx(source_vfx, source_view)
 			if self_duration > 0.0:
 				await get_tree().create_timer(self_duration).timeout
-			if is_instance_valid(target_view) and target_view.is_inside_tree():
+			if is_instance_valid(target_view) and target_view.is_inside_tree() and target_view.get("is_face_up"):
 				var target_duration: float = vfx_manager.play_vfx(
 					source_card.definition.target_vfx, source_view, target_view
 				)
@@ -9948,7 +10007,7 @@ func _play_collector_vfx_before_combat() -> void:
 
 					# فقط Gesture مربوط به همین Collector.
 					if (
-						target_card.get_gesture()
+						target_card.definition.gesture
 						!= collector_behavior.collected_gesture
 					):
 						continue
@@ -9980,7 +10039,10 @@ func _play_collector_vfx_before_combat() -> void:
 				target_views.size()
 			)
 
-			# Collector VFX is instantiated only while this ability is running.
+			if target_views.is_empty() or not collector_view.is_face_up:
+				continue
+			var snapshot := await _ability_showcase_enter(collector_view)
+			# Use the raised position as the destination of the collection tween.
 			var effect_duration: float = 0.0
 
 			if _vfx_manager_is_ready():
@@ -10054,6 +10116,7 @@ func _play_collector_vfx_before_combat() -> void:
 				await get_tree().create_timer(
 					remaining_effect_time
 				).timeout
+			await _ability_showcase_exit(collector_view, snapshot)
 
 
 func _get_mana_pool() -> ManaPool3D:

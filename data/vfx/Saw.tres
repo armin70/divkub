@@ -7,6 +7,6 @@
 script = ExtResource("1_1r5k4")
 scene = ExtResource("1_g70hb")
 spawn_target = 2
-animation_name = &"saw"
+animation_name = &"Saw"
 local_offset = Vector3(0, -1.95, 0.6)
 metadata/_custom_type_script = "uid://bkksl8ddhyoyx"

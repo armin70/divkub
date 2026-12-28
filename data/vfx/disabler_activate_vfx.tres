@@ -6,4 +6,4 @@
 [resource]
 script = ExtResource("1_vfx")
 scene = ExtResource("2_scene")
-animation_name = &"activate"
+animation_name = &"open"
