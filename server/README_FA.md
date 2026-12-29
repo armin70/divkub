@@ -23,6 +23,8 @@ sqlite3 -readonly "$HOME/divkub-before-v7.db" 'PRAGMA integrity_check;' '.schema
 sudo apt-get install python3-venv unzip sqlite3
 sudo mkdir -p /opt/divkub-v7
 sudo unzip -n Divkub-Server-v7.zip -d /opt/divkub-v7
+sudo chmod 755 /opt/divkub-v7 /opt/divkub-v7/server
+sudo chmod 644 /opt/divkub-v7/server/{main.py,rules.json,requirements.txt,test_protocol.py,divkub@.service,nginx-test.conf,nginx-production.conf}
 cd /opt/divkub-v7/server
 sudo python3 -m venv ../venv
 sudo ../venv/bin/python -m pip install -r requirements.txt httpx
