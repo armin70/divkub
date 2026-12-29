@@ -50,11 +50,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_process(true)
 	set_process_input(true)
-	print("[AnchorShowcase] V5 READY | SCREEN POSITION EDITABLE | BOARD VFX ROUTING | F9 enabled")
+	print("[AnchorShowcase] V5 READY | SCREEN POSITION EDITABLE | BOARD VFX ROUTING")
 
 
 func _input(event: InputEvent) -> void:
-	if not enabled or not (event is InputEventKey):
+	if not RPSMeta.is_test_mode() or not enabled or not (event is InputEventKey):
 		return
 	var key: InputEventKey = event as InputEventKey
 	if not key.pressed or key.echo or key.keycode != KEY_F9:

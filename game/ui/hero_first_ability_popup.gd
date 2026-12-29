@@ -174,7 +174,7 @@ func _update_activate_state() -> void:
 	var engine: MatchEngine = _controller.get("engine")
 	var allowed := engine.can_activate_hero_active(_card.owner_id)
 	if _selected_id != "":
-		allowed = not _controller.get("online_mode") and engine.can_activate_meta_skill(_card.owner_id, _selected_id)
+		allowed = engine.can_activate_meta_skill(_card.owner_id, _selected_id)
 	_activate.disabled = not allowed or _controller.get("interaction_locked") or _controller.is_showcasing_ability()
 	_status.text = "در حال حاضر شرایط استفاده از این توانایی را نداری." if _activate.disabled else ""
 

@@ -767,12 +767,13 @@ func _try_choose_hero_ground_slot(screen_position: Vector2) -> bool:
 
 	if online_mode and not rush_mode_enabled and online_session != null:
 		online_setup_stage = "waiting_hero"
+		var key := _online_hero_name(hero_setup_definition)
 		online_session.submit_match_setup(
 			"hero",
 			{
-				"hero_kind": _online_hero_name(
-					hero_setup_definition
-				),
+				"hero_kind": key,
+				"skills": RPSMeta.get_champion_loadout(key),
+				"test_level": int(RPSMeta.get_champion_progress(key)["level"]) if RPSMeta.is_test_mode() else 0,
 				"hero_slot": _online_slot_name(
 					hero_setup_slot_id
 				)
@@ -873,7 +874,7 @@ func _setup_match_heroes() -> void:
 	engine.place_hero(bot_player_id, bot_hero, bot_slot)
 
 	# Show passive/active skill feedback without changing PvP packets.
-	if not online_mode and not engine.meta_skill_triggered.is_connected(_on_meta_skill_triggered):
+	if not engine.meta_skill_triggered.is_connected(_on_meta_skill_triggered):
 		engine.meta_skill_triggered.connect(_on_meta_skill_triggered)
 
 	# Reserve those logical cells without drawing either Hero yet.
@@ -1080,6 +1081,7 @@ func _online_player_digest(player_id: int) -> Array:
 	return [
 		player_id,
 		_online_scalar_digest(player),
+		player.meta_skills, player.meta_cycle_seen, player.meta_flags, player.meta_skill_used_turns,
 		_online_card_digest(player.hero),
 		board_data,
 		_online_collection_digest(player.hand),
@@ -1205,9 +1207,12 @@ func _on_meta_skill_triggered(player_id: int, skill_id: String, detail: String) 
 	if player_id == local_player_id and is_instance_valid(hero_power_control):
 		hero_power_control.show_meta_feedback(skill_id.replace("_", " ") + ": " + detail)
 
-# Skills never execute online until the server validates loadouts and actions.
 func _on_meta_skill_requested(skill_id: String) -> void:
-	if online_mode or interaction_locked or is_showcasing_ability() or engine == null:
+	if interaction_locked or is_showcasing_ability() or engine == null:
+		return
+	if online_mode:
+		if engine.can_activate_meta_skill(local_player_id, skill_id):
+			_begin_online_public_action_request({"kind": "meta_skill", "skill_id": skill_id})
 		return
 	if not engine.activate_meta_skill(local_player_id, skill_id):
 		return
@@ -2513,7 +2518,12 @@ func _finalize_online_hero_setup(payload: Dictionary) -> void:
 		)
 		if hero != null:
 			hero.hero_revealed = player_id == local_player_id
+			var selected: Array[String] = []
+			selected.assign(setup.get("skills", []))
+			engine.configure_champion_skills(player_id, hero_name, selected)
 
+	if not engine.meta_skill_triggered.is_connected(_on_meta_skill_triggered):
+		engine.meta_skill_triggered.connect(_on_meta_skill_triggered)
 	_rebuild_visual_board_slots_from_state()
 
 	if is_instance_valid(hero_selection_control):
@@ -3752,8 +3762,25 @@ func _apply_online_public_action(payload: Dictionary) -> void:
 		)
 		return
 
-	# Privacy contract: Special Attack is the ONLY planning action that is
-	# broadcast and presented immediately.
+	if kind == "meta_skill":
+		var actor := state.get_player(sender_seat)
+		if actor == null or actor.hero == null:
+			_report_online_client_fault("missing_skill_actor")
+			return
+		var revealed := actor.hero.hero_revealed
+		actor.hero.hero_revealed = true
+		seed(int(payload["rng_seed"]))
+		var applied := engine.activate_meta_skill(sender_seat, String(action["skill_id"]))
+		actor.hero.hero_revealed = revealed
+		if not applied:
+			_report_online_client_fault("skill_replay_failed")
+			return
+		if sender_seat == local_player_id:
+			await _sync_local_hidden_planning_visuals()
+			_finish_local_online_public_action_echo(kind)
+		elif action["skill_id"] == "trickster":
+			await _sync_local_hidden_planning_visuals()
+		return
 	if kind != "special_attack":
 		_report_online_client_fault(
 			"unexpected_public_action_" + kind
@@ -3965,9 +3992,22 @@ func _apply_online_game_over_commit(payload: Dictionary) -> void:
 		return
 	online_game_over_committed = true
 	_finish_game()
+	RPSMeta.sync_online_account(payload["account"])
 
 
 func _apply_online_state_desync(payload: Dictionary) -> void:
+	if has_node("OnlineInterrupted"):
+		return
+	var notice := AcceptDialog.new()
+	notice.name = "OnlineInterrupted"
+	notice.title = "پایان اتصال"
+	notice.dialog_text = "ارتباط مسابقه قطع شد یا وضعیت دو بازیکن یکسان نبود. پاداشی در این صفحه ثبت نشد."
+	notice.ok_button_text = "بازگشت به منو"
+	notice.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(notice)
+	notice.confirmed.connect(hud._confirm_return_to_menu)
+	notice.canceled.connect(hud._confirm_return_to_menu)
+	notice.popup_centered()
 	online_desync_locked = true
 	interaction_locked = true
 	if hud != null:
@@ -4883,7 +4923,7 @@ func _input(event: InputEvent) -> void:
 	var inspector := get_tree().root.get_node_or_null("HeroFirstAbilityPopup") as CanvasLayer
 	if inspector != null and inspector.visible:
 		return
-	if OS.is_debug_build() and event is InputEventKey:
+	if RPSMeta.is_test_mode() and event is InputEventKey:
 		var key: InputEventKey = event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_F8:
 			get_viewport().set_input_as_handled()

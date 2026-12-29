@@ -637,6 +637,7 @@ func _cancel_return_to_menu() -> void:
 
 
 func _confirm_return_to_menu() -> void:
+	OnlineSession.leave_current_match()
 	get_tree().paused = false
 
 	# Return to the scene containing the new menu, including after a match.

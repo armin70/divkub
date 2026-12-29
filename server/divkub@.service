@@ -1,0 +1,23 @@
+[Unit]
+Description=Divkub v7 (%i)
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=divkub-%i
+StateDirectoryMode=0700
+WorkingDirectory=/opt/divkub-v7/server
+Environment=DIVKUB_ENV=%i
+Environment=DIVKUB_DATA=/var/lib/divkub-%i
+EnvironmentFile=/etc/divkub-%i.env
+ExecStart=/opt/divkub-v7/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port ${PORT} --workers 1 --no-access-log
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -11,7 +11,7 @@ signal offline_match_rewarded(reward: Dictionary)
 const META_TEST_CONFIG = preload("res://meta/meta_test_config.gd")
 const CHAMPION_SKILLS = preload("res://meta/champion_skill_catalog.gd")
 
-const SAVE_PATH: String = "user://rps_meta_progression_v1.json"
+const SAVE_PATH: String = "user://rps_meta_progression_v7.json"
 const SAVE_VERSION: int = 1
 const TEST_SAVE_PATH: String = "user://rps_meta_progression_TEST_v1.json"
 const ENERGY_MAX: int = 20
@@ -32,13 +32,13 @@ var _profile: Dictionary = {}
 var _last_tick: int = -1
 
 func is_test_mode() -> bool:
-	return META_TEST_CONFIG.ENABLED
+	return META_TEST_CONFIG.enabled()
 
 func are_offline_test_rewards_enabled() -> bool:
-	return META_TEST_CONFIG.ENABLED and META_TEST_CONFIG.OFFLINE_REWARDS
+	return META_TEST_CONFIG.enabled() and META_TEST_CONFIG.OFFLINE_REWARDS
 
 func is_debug_panel_enabled() -> bool:
-	return META_TEST_CONFIG.ENABLED and META_TEST_CONFIG.DEBUG_PANEL
+	return META_TEST_CONFIG.enabled() and META_TEST_CONFIG.DEBUG_PANEL
 
 func _save_path() -> String:
 	return TEST_SAVE_PATH if is_test_mode() else SAVE_PATH
@@ -444,3 +444,19 @@ func _remember_receipt(key: String, match_id: String) -> void:
 	receipts.append(match_id)
 	while receipts.size() > RECEIPT_LIMIT:
 		receipts.pop_front()
+
+# Preserve local test levels. Release progression comes from the authenticated account.
+func sync_online_account(account: Dictionary, spent_id: String = "") -> void:
+	if not account.has("champion_xp"):
+		return
+	_profile["energy"] = clampi(int(account["energy"]), 0, ENERGY_MAX)
+	_profile["energy_epoch"] = int(account["energy_epoch"])
+	if not is_test_mode():
+		for key in ["gold", "wins", "losses"]:
+			_profile[key] = maxi(0, int(account[key]))
+		for hero in HERO_KEYS:
+			_profile["champion_xp"][hero] = maxi(0, int(account["champion_xp"].get(hero, 0)))
+	if not spent_id.is_empty() and not has_spent_for_match(spent_id):
+		_remember_receipt("spent_match_ids", spent_id)
+	_save()
+	changed.emit()

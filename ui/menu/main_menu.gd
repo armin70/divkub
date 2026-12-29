@@ -255,13 +255,14 @@ func _build_submenu(id: String) -> void:
 			_start_game.bind("hardcore")
 		)
 
-		# Developer VFX Playground: isolated manual test match, no bot/XP rewards.
-		MenuArt.text_button(
-			submenu,
-			"آزمایشگاه VFX / Playground",
-			Rect2(15,932,307,76),
-			_start_game.bind("playground")
-		)
+		if RPSMeta.is_test_mode():
+			# Developer VFX Playground: isolated manual test match, no bot/XP rewards.
+			MenuArt.text_button(
+				submenu,
+				"آزمایشگاه VFX / Playground",
+				Rect2(15,932,307,76),
+				_start_game.bind("playground")
+			)
 
 func _open_deck_editor_from_battle() -> void:
 	select_page("collection")
@@ -335,6 +336,7 @@ func _open_collection(cards_only: bool) -> void:
 	add_child(deck_screen)
 
 func _start_game(mode: String) -> void:
+	if mode == "playground" and not RPSMeta.is_test_mode(): return
 	if transitioning or match_controller == null: return
 	transitioning = true
 	ProjectSettings.set_setting("gameplay/hardcore_bot",mode == "hardcore")

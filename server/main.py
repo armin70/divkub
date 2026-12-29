@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import re
+import os
+from collections import deque
 import json
 import secrets
 import sqlite3
@@ -10,17 +13,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, Header, HTTPException
+
 
 APP_DIR = Path(__file__).resolve().parent
-DB_PATH = APP_DIR / "rps_online.db"
+TEST = os.getenv("DIVKUB_ENV", "production") == "test"
+DB_PATH = Path(os.getenv("DIVKUB_DATA", APP_DIR)) / ("rps_test.db" if TEST else "rps_online.db")
+CATALOG = json.loads((APP_DIR / "rules.json").read_text())
+EPOCH = secrets.token_hex(12)
+PROTOCOL = 7
 TOKEN_BYTES = 24
 FRIEND_CODE_LEN = 7
 MATCH_RECONNECT_SECONDS = 60
 INVITE_TTL_SECONDS = 120
 
-app = FastAPI(title="RPS Duel Online", version="0.1.0")
+app = FastAPI(title="RPS Duel Online", version="7")
 
 
 def db_connect() -> sqlite3.Connection:
@@ -152,7 +159,11 @@ class Room:
     )
     ready_meta: dict[int, dict[str, Any]] = field(default_factory=dict)
     event_seq: int = 0
-    disconnected_at: dict[int, float] = field(default_factory=dict)
+    stage: str = "deck"
+    confirmed: set[int] = field(default_factory=set)
+    reports: dict = field(default_factory=dict)
+    used: set = field(default_factory=set)
+    special_pending: bool = False
 
     def seat_for(self, user_id: int) -> int | None:
         for seat, uid in self.players.items():
@@ -170,7 +181,7 @@ class Room:
 
 class OnlineState:
     def __init__(self) -> None:
-        self.connections: dict[int, WebSocket] = {}
+        self.connections: dict[int, float] = {}
         self.queues: dict[str, list[QueueEntry]] = {"normal": [], "rush": []}
         self.rooms: dict[str, Room] = {}
         self.user_room: dict[int, str] = {}
@@ -178,14 +189,12 @@ class OnlineState:
         self.lock = asyncio.Lock()
 
     async def send(self, user_id: int, payload: dict[str, Any]) -> bool:
-        ws = self.connections.get(user_id)
-        if ws is None:
+        box = boxes.get(user_id)
+        if box is None:
             return False
-        try:
-            await ws.send_json(payload)
-            return True
-        except Exception:
-            return False
+        box.cursor += 1
+        box.events.append(dict(payload, _http_event_id=box.cursor))
+        return True
 
     async def send_room(self, room: Room, payload: dict[str, Any]) -> None:
         for user_id in room.players.values():
@@ -235,37 +244,6 @@ def build_friend_list(user_id: int) -> dict[str, Any]:
     }
 
 
-def normalize_setup(raw: Any, mode: str) -> dict[str, Any]:
-    data = raw if isinstance(raw, dict) else {}
-    if mode == "rush":
-        return {"deck_index": 1, "hero_kind": "none", "hero_slot": "none"}
-
-    deck_index = int(data.get("deck_index", 1))
-    if deck_index not in (1, 2, 3):
-        deck_index = 1
-    hero_kind = str(data.get("hero_kind", "rostam")).lower()
-    if hero_kind not in ("rostam", "tahmineh", "afrasiab"):
-        hero_kind = "rostam"
-    hero_slot = str(data.get("hero_slot", "front_left")).lower()
-    valid_slots = {
-        "front_left",
-        "front_middle_0",
-        "front_middle_1",
-        "front_right",
-        "back_left",
-        "back_middle_0",
-        "back_middle_1",
-        "back_right",
-    }
-    if hero_slot not in valid_slots:
-        hero_slot = "front_left"
-    return {
-        "deck_index": deck_index,
-        "hero_kind": hero_kind,
-        "hero_slot": hero_slot,
-    }
-
-
 async def create_room(
     player_one_id: int,
     player_two_id: int,
@@ -277,10 +255,19 @@ async def create_room(
     room = Room(
         match_id=match_id,
         mode=mode,
-        seed=secrets.randbits(31),
+        seed=max(1, secrets.randbits(31)),
         players={1: player_one_id, 2: player_two_id},
-        setups={1: normalize_setup(p1_setup, mode), 2: normalize_setup(p2_setup, mode)},
+        setups={1: {}, 2: {}},
+        stage="planning" if mode == "rush" else "deck",
     )
+    with db_connect() as db:
+        accounts = [profile(db, uid) for uid in room.players.values()]
+        if any(a["energy"] < 5 for a in accounts):
+            await state.send_room(room, {"type": "error", "message": "Insufficient energy"})
+            return
+        for uid, account in zip(room.players.values(), accounts):
+            account["energy"] -= 5
+            save_profile(db, uid, account)
     state.rooms[match_id] = room
     state.user_room[player_one_id] = match_id
     state.user_room[player_two_id] = match_id
@@ -296,8 +283,8 @@ async def create_room(
         },
         "turn": room.turn,
     }
-    await state.send(player_one_id, {**payload_base, "seat": 1})
-    await state.send(player_two_id, {**payload_base, "seat": 2})
+    for seat, uid in room.players.items():
+        await state.send(uid, dict(payload_base, seat=seat, account=accounts[seat-1]))
     return room
 
 
@@ -310,7 +297,7 @@ async def handle_matchmaking_join(user_id: int, message: dict[str, Any]) -> None
     mode = str(message.get("mode", "normal")).lower()
     if mode not in ("normal", "rush"):
         mode = "normal"
-    setup = normalize_setup(message.get("setup"), mode)
+    setup = {}
 
     async with state.lock:
         await leave_matchmaking(user_id)
@@ -404,7 +391,7 @@ def are_friends(a: int, b: int) -> bool:
 
 async def handle_match_invite(user_id: int, message: dict[str, Any]) -> None:
     receiver_id = int(message.get("user_id", 0))
-    if not are_friends(user_id, receiver_id):
+    if receiver_id == user_id or not are_friends(user_id, receiver_id):
         await state.send(user_id, {"type": "error", "message": "You can only invite friends."})
         return
     if receiver_id not in state.connections:
@@ -418,7 +405,7 @@ async def handle_match_invite(user_id: int, message: dict[str, Any]) -> None:
         sender_id=user_id,
         receiver_id=receiver_id,
         mode=mode,
-        sender_setup=normalize_setup(message.get("setup"), mode),
+        sender_setup={},
     )
     state.invites[invite.invite_id] = invite
     await state.send(
@@ -453,7 +440,7 @@ async def handle_match_invite_accept(user_id: int, message: dict[str, Any]) -> N
         if invite.sender_id in state.user_room or user_id in state.user_room:
             await state.send(user_id, {"type": "error", "message": "One player is already in a match."})
             return
-        receiver_setup = normalize_setup(message.get("setup"), invite.mode)
+        receiver_setup = {}
         await create_room(
             invite.sender_id,
             user_id,
@@ -462,128 +449,6 @@ async def handle_match_invite_accept(user_id: int, message: dict[str, Any]) -> N
             receiver_setup,
         )
         state.invites.pop(invite_id, None)
-
-
-async def handle_hidden_action(user_id: int, message: dict[str, Any]) -> None:
-    match_id = state.user_room.get(user_id)
-    room = state.rooms.get(match_id or "")
-    if room is None:
-        return
-    seat = room.seat_for(user_id)
-    if seat is None:
-        return
-    turn = int(message.get("turn", -1))
-    if turn != room.turn:
-        await state.send(user_id, {"type": "error", "message": "Turn number mismatch."})
-        return
-    action = message.get("action")
-    if not isinstance(action, dict):
-        return
-    # Tiny relay packets only; never accept giant client payloads.
-    raw_size = len(json.dumps(action, separators=(",", ":")))
-    if raw_size > 2048:
-        await state.send(user_id, {"type": "error", "message": "Action packet is too large."})
-        return
-    room.hidden_actions[seat].append(action)
-    await state.send(user_id, {"type": "hidden_action_ok", "turn": room.turn})
-
-
-async def handle_turn_ready(user_id: int, message: dict[str, Any]) -> None:
-    match_id = state.user_room.get(user_id)
-    room = state.rooms.get(match_id or "")
-    if room is None:
-        return
-    seat = room.seat_for(user_id)
-    if seat is None:
-        return
-    turn = int(message.get("turn", -1))
-    if turn != room.turn:
-        await state.send(user_id, {"type": "error", "message": "Turn number mismatch."})
-        return
-    keep_ids = message.get("keep_ids", [])
-    if not isinstance(keep_ids, list):
-        keep_ids = []
-    keep_ids = [int(x) for x in keep_ids[:3]]
-    room.ready_meta[seat] = {"keep_ids": keep_ids}
-
-    other = room.other_seat(seat)
-    await state.send(room.players[other], {"type": "opponent_ready", "turn": room.turn})
-
-    if 1 not in room.ready_meta or 2 not in room.ready_meta:
-        return
-
-    payload = {
-        "type": "turn_reveal",
-        "match_id": room.match_id,
-        "turn": room.turn,
-        "event_seq": room.next_seq(),
-        "actions": {
-            "1": list(room.hidden_actions[1]),
-            "2": list(room.hidden_actions[2]),
-        },
-        "meta": {
-            "1": dict(room.ready_meta[1]),
-            "2": dict(room.ready_meta[2]),
-        },
-        "battle_seed": secrets.randbits(31),
-        "next_turn_seed": secrets.randbits(31),
-    }
-    await state.send_room(room, payload)
-    room.hidden_actions = {1: [], 2: []}
-    room.ready_meta = {}
-    room.turn += 1
-
-
-async def handle_public_action(user_id: int, message: dict[str, Any]) -> None:
-    match_id = state.user_room.get(user_id)
-    room = state.rooms.get(match_id or "")
-    if room is None:
-        return
-    seat = room.seat_for(user_id)
-    if seat is None:
-        return
-    action = message.get("action")
-    if not isinstance(action, dict):
-        return
-    if len(json.dumps(action, separators=(",", ":"))) > 2048:
-        return
-    other = room.other_seat(seat)
-    await state.send(
-        room.players[other],
-        {
-            "type": "public_action",
-            "match_id": room.match_id,
-            "turn": room.turn,
-            "event_seq": room.next_seq(),
-            "sender_seat": seat,
-            "action": action,
-        },
-    )
-
-
-async def handle_match_end(user_id: int, message: dict[str, Any]) -> None:
-    match_id = state.user_room.get(user_id)
-    room = state.rooms.get(match_id or "")
-    if room is None:
-        return
-    winner_seat = int(message.get("winner_seat", 0))
-    winner_id = room.players.get(winner_seat) if winner_seat in (1, 2) else None
-    with db_connect() as conn:
-        conn.execute(
-            "INSERT INTO match_history(match_id, player_one_id, player_two_id, mode, winner_id, ended_at) VALUES(?, ?, ?, ?, ?, ?)",
-            (
-                room.match_id,
-                room.players[1],
-                room.players[2],
-                room.mode,
-                winner_id,
-                time.time(),
-            ),
-        )
-    await state.send_room(room, {"type": "match_closed", "match_id": room.match_id})
-    for uid in room.players.values():
-        state.user_room.pop(uid, None)
-    state.rooms.pop(room.match_id, None)
 
 
 async def handle_message(user_id: int, message: dict[str, Any]) -> None:
@@ -605,124 +470,314 @@ async def handle_message(user_id: int, message: dict[str, Any]) -> None:
         await handle_match_invite(user_id, message)
     elif msg_type == "match_invite_accept":
         await handle_match_invite_accept(user_id, message)
-    elif msg_type == "hidden_action":
-        await handle_hidden_action(user_id, message)
-    elif msg_type == "turn_ready":
-        await handle_turn_ready(user_id, message)
-    elif msg_type == "public_action":
-        await handle_public_action(user_id, message)
-    elif msg_type == "match_end":
-        await handle_match_end(user_id, message)
-    else:
-        await state.send(user_id, {"type": "error", "message": f"Unknown message: {msg_type}"})
+
+
+@dataclass
+class Mailbox:
+    session: str = field(default_factory=lambda: secrets.token_urlsafe(24))
+    cursor: int = 0
+    events: deque = field(default_factory=lambda: deque(maxlen=256))
+    commands: deque = field(default_factory=lambda: deque(maxlen=512))
+
+
+boxes: dict[int, Mailbox] = {}
 
 
 @app.on_event("startup")
-def startup() -> None:
+def startup():
+    if os.getenv("DIVKUB_ENV", "production") not in ("test", "production"):
+        raise RuntimeError("Invalid DIVKUB_ENV")
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     init_db()
+    with db_connect() as db:
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS profiles_v7(uid INTEGER PRIMARY KEY, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS settlements_v7(mid TEXT PRIMARY KEY, digest TEXT NOT NULL);
+        """)
+
+
+def profile(db, uid):
+    row = db.execute("SELECT data FROM profiles_v7 WHERE uid=?", (uid,)).fetchone()
+    now = int(time.time())
+    account = json.loads(row[0]) if row else dict(
+        energy=20, energy_epoch=now, gold=0, wins=0, losses=0,
+        champion_xp={name: 0 for name in CATALOG["skills"]})
+    ticks = max(0, now - account["energy_epoch"]) // 720
+    account["energy"] = min(20, account["energy"] + ticks)
+    account["energy_epoch"] = now if account["energy"] == 20 else account["energy_epoch"] + ticks * 720
+    return account
+
+
+def save_profile(db, uid, account):
+    db.execute("INSERT OR REPLACE INTO profiles_v7 VALUES (?,?)", (uid, json.dumps(account)))
+
+
+def settle(room, winner, digest):
+    accounts = {}
+    with db_connect() as db:
+        db.execute("INSERT INTO settlements_v7 VALUES (?,?)", (room.match_id, digest))
+        db.execute("""INSERT INTO match_history
+            (match_id, player_one_id, player_two_id, mode, winner_id, ended_at)
+            VALUES (?,?,?,?,?,?)""", (room.match_id, *room.players.values(), room.mode,
+                                     room.players.get(winner), time.time()))
+        for seat, uid in room.players.items():
+            account = profile(db, uid)
+            if winner:
+                amount = 30 if seat == winner else 10
+                account["gold"] += amount
+                account["wins" if seat == winner else "losses"] += 1
+                if room.mode == "normal":
+                    account["champion_xp"][room.setups[seat]["hero_kind"]] += amount
+            save_profile(db, uid, account)
+            accounts[uid] = account
+    return accounts
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Invalid command")
+
+
+def validated_setup(uid, stage, data):
+    if stage == "deck":
+        entries = data["deck_entries"]
+        require(isinstance(entries, list) and 1 <= len(entries) <= 18)
+        clean = []
+        totals = {}
+        for e in entries:
+            count = e["copies"]
+            require(e["card_path"] in CATALOG["cards"] and type(count) is int and count > 0)
+            path = e["card_path"]
+            totals[path] = totals.get(path, 0) + count
+            require(totals[path] <= CATALOG["cards"][path])
+            clean.append(dict(card_path=e["card_path"], copies=count))
+        require(sum(e["copies"] for e in clean) == 18)
+        return dict(deck_entries=clean)
+    hero, slot, skills = data["hero_kind"], data["hero_slot"], data["skills"]
+    require(re.fullmatch("front_(left|middle_0|middle_1|right)", slot))
+    catalog = CATALOG["skills"][hero]
+    require(isinstance(skills, list) and len(skills) <= 4 and len(set(skills)) == len(skills))
+    with db_connect() as db:
+        xp = profile(db, uid)["champion_xp"][hero]
+    level = 1
+    while level < 20 and xp >= 100 + (level-1)*25:
+        xp -= 100 + (level-1)*25
+        level += 1
+    if TEST:
+        level = data.get("test_level", level)
+        require(type(level) is int and 1 <= level <= 20)
+    require(all(catalog[s][0] <= level for s in skills))
+    require(sum(catalog[s][1] for s in skills) <= CATALOG["capacity"][level])
+    return dict(hero_kind=hero, hero_slot=slot, skills=skills, level=level)
+
+
+async def close_room(room, reason=None):
+    if reason:
+        await state.send_room(room, dict(type="state_desync", reason=reason,
+                                         match_id=room.match_id, turn=room.turn))
+    await state.send_room(room, dict(type="match_closed", match_id=room.match_id))
+    state.rooms.pop(room.match_id, None)
+    for uid in room.players.values():
+        state.user_room.pop(uid, None)
+
+
+async def play(room, uid, msg):
+    seat = room.seat_for(uid)
+    other = room.players[room.other_seat(seat)]
+    kind = msg["type"]
+    base = dict(turn=room.turn, match_id=room.match_id)
+    if kind in ("match_leave", "client_fault"):
+        return await close_room(room, "opponent_left" if kind == "match_leave" else "client_fault")
+    if kind == "match_setup":
+        stage = room.stage
+        require(stage in ("deck", "hero") and msg["stage"] == stage and seat not in room.confirmed)
+        room.setups[seat].update(validated_setup(uid, stage, msg["setup"]))
+        room.confirmed.add(seat)
+        if len(room.confirmed) < 2:
+            return await state.send(uid, dict(base, type="match_setup_waiting", stage=stage))
+        room.confirmed.clear()
+        room.stage = "hero" if stage == "deck" else "planning"
+        players = {str(s): dict(user_public(u), setup=room.setups[s].copy()) for s,u in room.players.items()}
+        return await state.send_room(room, dict(base, type="match_setup_ready", stage=stage,
+                                                players=players, match_seed=room.seed))
+    require(msg["turn"] == room.turn)
+    if kind == "turn_complete":
+        over, winner, digest = msg["game_over"], msg["winner_seat"], msg["state_digest"]
+        require(type(over) is bool and type(winner) is int and winner in (0,1,2))
+        require(over or not winner)
+        require(room.stage == "combat" or (room.stage == "planning" and room.special_pending and over))
+        require(re.fullmatch("[0-9a-f]{64}", digest) and seat not in room.reports)
+        room.reports[seat] = (over, winner, digest)
+        if len(room.reports) < 2:
+            return
+        if room.reports[1] != room.reports[2]:
+            return await close_room(room, "state_digest_mismatch")
+        if over:
+            for player, account in settle(room, winner, digest).items():
+                await state.send(player, dict(base, type="game_over_commit", winner_seat=winner, account=account))
+            return await close_room(room)
+        room.turn += 1
+        room.stage = "planning"
+        room.special_pending = False
+        room.reports.clear()
+        room.used.clear()
+        room.ready_meta.clear()
+        room.hidden_actions = {1: [], 2: []}
+        return await state.send_room(room, dict(base, type="turn_start", turn=room.turn))
+    if kind == "reveal_ready":
+        require(room.stage == "reveal")
+        room.confirmed.add(seat)
+        if len(room.confirmed) == 2:
+            room.stage = "combat"
+            room.confirmed.clear()
+            await state.send_room(room, dict(base, type="combat_start", battle_seed=secrets.randbits(30)+1,
+                                             next_turn_seed=secrets.randbits(30)+1))
+        return
+    require(room.stage == "planning" and seat not in room.ready_meta and not room.reports)
+    if kind == "turn_ready":
+        keep = msg["keep_ids"]
+        require(isinstance(keep, list) and len(keep) <= 18 and all(type(i) is int for i in keep))
+        room.ready_meta[seat] = dict(keep_ids=keep)
+        await state.send(uid, dict(base, type="turn_ready_accepted"))
+        await state.send(other, dict(base, type="opponent_ready"))
+        if len(room.ready_meta) == 2:
+            room.stage = "reveal"
+            await state.send_room(room, dict(base, type="turn_reveal", meta=room.ready_meta.copy(),
+                                             actions=room.hidden_actions))
+        return
+    action = msg["action"]
+    name = action["kind"]
+    if kind == "public_action":
+        if name == "meta_skill":
+            setup = room.setups[seat]
+            skill = action["skill_id"]
+            require(skill in setup["skills"] and CATALOG["skills"][setup["hero_kind"]][skill][2])
+            require((seat,skill) not in room.used)
+            room.used.add((seat,skill))
+            action = dict(kind=name, skill_id=skill)
+        else:
+            require(name == "special_attack" and room.mode == "normal")
+            room.special_pending = True
+            action = dict(kind=name)
+        return await state.send_room(room, dict(base, type=kind, sender_seat=seat, action=action,
+                                                rng_seed=secrets.randbits(30)+1))
+    require(kind == "hidden_action" and name in ("play","move","hero_active","rush_transform"))
+    require(name != "rush_transform" or room.mode == "rush")
+    index = len(room.hidden_actions[seat])+1
+    seed = (room.seed*1103515245 + room.turn*12345 + seat*2654435761 + index*1013904223) & 0x7fffffff
+    require(index <= 128 and action["_client_action_index"] == index and action["_rng_seed"] == max(1,seed))
+    fields = {"play": ["card_id","slot"], "move": ["card_id","from_slot","to_slot"],
+              "hero_active": [], "rush_transform": ["target_id","gesture"]}[name]
+    require(name != "hero_active" or room.mode == "normal")
+    for field_name in fields:
+        value = action[field_name]
+        require(type(value) is int and 0 <= value <= 2**53-1)
+        if field_name.endswith("slot"):
+            require(value < 8)
+        if field_name == "gesture":
+            require(value <= 2)
+    action = {key: action[key] for key in ["kind","_client_action_index","_rng_seed",*fields]}
+    room.hidden_actions[seat].append(action)
+    await state.send(uid, dict(base, type="hidden_action_accepted", action=action))
+    await state.send(other, dict(base, type="hidden_state_action", action=action, sender_seat=seat))
+
+
+async def drop(uid):
+    await leave_matchmaking(uid)
+    if uid in state.user_room:
+        await close_room(state.rooms[state.user_room[uid]], "opponent_disconnected")
+    state.connections.pop(uid, None)
+    boxes.pop(uid, None)
+
+
+async def sweep():
+    now = time.time()
+    for uid, seen in list(state.connections.items()):
+        if seen < now - MATCH_RECONNECT_SECONDS:
+            await drop(uid)
+    for key, invite in list(state.invites.items()):
+        if now - invite.created_at > INVITE_TTL_SECONDS:
+            state.invites.pop(key)
+
+
+def authenticate(token, session):
+    with db_connect() as db:
+        row = db.execute("SELECT id FROM users WHERE token=?", (token,)).fetchone()
+    if not row or row[0] not in boxes or boxes[row[0]].session != session:
+        raise HTTPException(401)
+    state.connections[row[0]] = time.time()
+    return row[0]
 
 
 @app.get("/health")
-def health() -> JSONResponse:
-    return JSONResponse({"ok": True, "service": "rps-duel-online", "version": "0.1.0"})
+async def health():
+    return dict(ok=True, test=TEST, protocol_version=PROTOCOL)
 
 
-@app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket) -> None:
-    await websocket.accept()
-    user_id: int | None = None
+@app.post("/api/connect")
+async def connect(body: dict):
+    if body.get("protocol_version") != PROTOCOL or body.get("test") is not TEST:
+        return dict(ok=False, message="Server environment or protocol mismatch")
+    await sweep()
+    token = body.get("token")
+    if token:
+        with db_connect() as db:
+            if not isinstance(token,str) or not db.execute("SELECT id FROM users WHERE token=?", (token,)).fetchone():
+                return dict(ok=False, message="Unknown account token")
+    user = get_or_create_user(token, body.get("username"))
+    uid = user["id"]
+    if token and body.get("username"):
+        with db_connect() as db:
+            db.execute("UPDATE users SET username=? WHERE id=?", (clean_username(body["username"]), uid))
+    await drop(uid)
+    state.connections[uid] = time.time()
+    boxes[uid] = Mailbox()
+    with db_connect() as db:
+        account = profile(db, uid)
+    return dict(ok=True, token=user["token"], session=boxes[uid].session, user=user_public(uid), account=account,
+                server_epoch=EPOCH, event_cursor=0, events=[], protocol_version=PROTOCOL, test=TEST)
+
+
+@app.get("/api/events")
+async def events(after: int = 0, x_rps_token: str = Header(""), x_rps_session: str = Header("")):
+    await sweep()
+    uid = authenticate(x_rps_token, x_rps_session)
+    box = boxes[uid]
+    if after > box.cursor or (box.events and after < box.events[0]["_http_event_id"]-1):
+        await drop(uid)
+        raise HTTPException(409)
+    return dict(ok=True, server_epoch=EPOCH, match_active=uid in state.user_room,
+                events=[e for e in box.events if e["_http_event_id"] > after])
+
+
+@app.post("/api/disconnect")
+async def disconnect(x_rps_token: str = Header(""), x_rps_session: str = Header("")):
+    await drop(authenticate(x_rps_token, x_rps_session))
+    return dict(ok=True)
+
+
+@app.post("/api/message")
+async def message(body: dict, x_rps_token: str = Header(""), x_rps_session: str = Header("")):
+    await sweep()
+    uid = authenticate(x_rps_token, x_rps_session)
+    box = boxes[uid]
+    key = body.get("client_command_id")
+    room = state.rooms.get(state.user_room.get(uid))
     try:
-        first = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
-        if not isinstance(first, dict) or first.get("type") != "hello":
-            await websocket.send_json({"type": "error", "message": "First packet must be hello."})
-            await websocket.close(code=1008)
-            return
-
-        user = get_or_create_user(
-            str(first.get("token", "")) or None,
-            clean_username(first.get("username", "Player")),
-        )
-        user_id = int(user["id"])
-
-        previous = state.connections.get(user_id)
-        if previous is not None and previous is not websocket:
-            try:
-                await previous.close(code=4001)
-            except Exception:
-                pass
-        state.connections[user_id] = websocket
-
-        await websocket.send_json(
-            {
-                "type": "hello_ok",
-                "token": user["token"],
-                "user": {
-                    "id": user["id"],
-                    "username": user["username"],
-                    "friend_code": user["friend_code"],
-                },
-            }
-        )
-        await state.send(user_id, build_friend_list(user_id))
-
-        room_id = state.user_room.get(user_id)
-        room = state.rooms.get(room_id or "")
-        if room is not None:
-            seat = room.seat_for(user_id)
-            room.disconnected_at.pop(seat or 0, None)
-            await state.send(
-                user_id,
-                {
-                    "type": "match_resume",
-                    "match_id": room.match_id,
-                    "mode": room.mode,
-                    "match_seed": room.seed,
-                    "seat": seat,
-                    "turn": room.turn,
-                    "players": {
-                        "1": {**(user_public(room.players[1]) or {}), "setup": room.setups[1]},
-                        "2": {**(user_public(room.players[2]) or {}), "setup": room.setups[2]},
-                    },
-                },
-            )
-            other_seat = room.other_seat(seat or 1)
-            await state.send(room.players[other_seat], {"type": "opponent_reconnected"})
-
-        # Notify online status only to friends.
-        friend_payload = build_friend_list(user_id)
-        for friend in friend_payload["friends"]:
-            await state.send_friend_lists(int(friend["id"]), user_id)
-
-        while True:
-            message = await websocket.receive_json()
-            if isinstance(message, dict):
-                await handle_message(user_id, message)
-
-    except (WebSocketDisconnect, asyncio.TimeoutError):
-        pass
-    except Exception as exc:
-        try:
-            await websocket.send_json({"type": "error", "message": f"Server error: {exc}"})
-        except Exception:
-            pass
-    finally:
-        if user_id is not None and state.connections.get(user_id) is websocket:
-            state.connections.pop(user_id, None)
-            await leave_matchmaking(user_id)
-            room_id = state.user_room.get(user_id)
-            room = state.rooms.get(room_id or "")
-            if room is not None:
-                seat = room.seat_for(user_id)
-                if seat is not None:
-                    room.disconnected_at[seat] = time.time()
-                    other_seat = room.other_seat(seat)
-                    await state.send(
-                        room.players[other_seat],
-                        {
-                            "type": "opponent_disconnected",
-                            "reconnect_seconds": MATCH_RECONNECT_SECONDS,
-                        },
-                    )
-            friend_payload = build_friend_list(user_id)
-            for friend in friend_payload["friends"]:
-                await state.send_friend_lists(int(friend["id"]))
+        require(isinstance(key,str) and 0 < len(key) <= 128)
+        if key in box.commands:
+            return dict(ok=True)
+        if body.get("type") == "matchmaking_join" and body.get("protocol_version") != PROTOCOL:
+            raise ValueError("version")
+        if body.get("match_id"):
+            if room and body["match_id"] == room.match_id:
+                await play(room, uid, body)
+        else:
+            await handle_message(uid, body)
+        box.commands.append(key)
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError):
+        if room:
+            await close_room(room, "invalid_" + str(body.get("type"))[:40])
+        else:
+            await state.send(uid, dict(type="error", message="Invalid request"))
+    return dict(ok=True)

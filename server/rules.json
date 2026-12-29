@@ -1,0 +1,187 @@
+{
+  "skills": {
+    "rostam": {
+      "seven_khans": [
+        2,
+        3,
+        false
+      ],
+      "palangi_armor": [
+        3,
+        3,
+        false
+      ],
+      "naaz_sleep": [
+        6,
+        5,
+        true
+      ],
+      "legendary_pahlevoon": [
+        9,
+        8,
+        false
+      ],
+      "rakhsh_active": [
+        12,
+        7,
+        true
+      ],
+      "rakhsh_passive": [
+        16,
+        10,
+        false
+      ]
+    },
+    "tahmineh": {
+      "vakandan_stone": [
+        2,
+        3,
+        false
+      ],
+      "switching_queen": [
+        3,
+        4,
+        false
+      ],
+      "motherhood": [
+        6,
+        3,
+        true
+      ],
+      "patience": [
+        9,
+        5,
+        false
+      ],
+      "guardian_angel": [
+        12,
+        6,
+        true
+      ],
+      "motherhood_plus": [
+        16,
+        10,
+        true
+      ]
+    },
+    "afrasiab": {
+      "devils_bargain": [
+        2,
+        3,
+        true
+      ],
+      "hunger": [
+        3,
+        3,
+        true
+      ],
+      "trickster": [
+        6,
+        6,
+        true
+      ],
+      "eye_toran": [
+        9,
+        5,
+        true
+      ],
+      "poison_dagger": [
+        12,
+        7,
+        true
+      ],
+      "thirst_war": [
+        16,
+        10,
+        true
+      ]
+    }
+  },
+  "capacity": [
+    0,
+    5,
+    5,
+    5,
+    7,
+    9,
+    9,
+    11,
+    12,
+    12,
+    14,
+    15,
+    15,
+    16,
+    16,
+    17,
+    17,
+    18,
+    18,
+    19,
+    20
+  ],
+  "cards": {
+    "res://data/cards/bear_trap_open_scissors.tres": 2,
+    "res://data/cards/bfg_paper.tres": 2,
+    "res://data/cards/bfg_rock.tres": 2,
+    "res://data/cards/bfg_scissors.tres": 2,
+    "res://data/cards/buffer_paper.tres": 2,
+    "res://data/cards/buffer_rock.tres": 2,
+    "res://data/cards/buffer_scissors.tres": 2,
+    "res://data/cards/chainsaw.tres": 2,
+    "res://data/cards/chainsaw_paper.tres": 2,
+    "res://data/cards/chainsaw_rock.tres": 2,
+    "res://data/cards/changeling_paper.tres": 2,
+    "res://data/cards/changeling_rock.tres": 2,
+    "res://data/cards/changeling_scissors.tres": 2,
+    "res://data/cards/changeling_type2_paper.tres": 2,
+    "res://data/cards/changeling_type2_rock.tres": 2,
+    "res://data/cards/changeling_type2_scissors.tres": 2,
+    "res://data/cards/collector_paper.tres": 2,
+    "res://data/cards/collector_rock.tres": 2,
+    "res://data/cards/collector_scissors.tres": 2,
+    "res://data/cards/debuffer_paper.tres": 2,
+    "res://data/cards/debuffer_rock.tres": 2,
+    "res://data/cards/debuffer_scissors.tres": 2,
+    "res://data/cards/defense_paper.tres": 2,
+    "res://data/cards/defense_rock.tres": 2,
+    "res://data/cards/disabler_paper.tres": 2,
+    "res://data/cards/disabler_rock.tres": 2,
+    "res://data/cards/disabler_scissors.tres": 2,
+    "res://data/cards/helmet_open_rock.tres": 2,
+    "res://data/cards/kamikaze_paper.tres": 2,
+    "res://data/cards/kamikaze_rock.tres": 2,
+    "res://data/cards/kamikaze_scissors.tres": 2,
+    "res://data/cards/killer_paper.tres": 2,
+    "res://data/cards/killer_rock.tres": 2,
+    "res://data/cards/killer_scissors.tres": 2,
+    "res://data/cards/martyr_healer_paper.tres": 2,
+    "res://data/cards/martyr_healer_rock.tres": 2,
+    "res://data/cards/martyr_healer_scissors.tres": 2,
+    "res://data/cards/mommy_paper.tres": 2,
+    "res://data/cards/mommy_rock.tres": 2,
+    "res://data/cards/mommy_scissors.tres": 2,
+    "res://data/cards/mustache_paper.tres": 2,
+    "res://data/cards/mustache_rock.tres": 2,
+    "res://data/cards/mustache_scissors.tres": 2,
+    "res://data/cards/normal_paper.tres": 4,
+    "res://data/cards/normal_rock.tres": 4,
+    "res://data/cards/normal_scissors.tres": 4,
+    "res://data/cards/op_healer_paper.tres": 2,
+    "res://data/cards/op_healer_rock.tres": 2,
+    "res://data/cards/op_healer_scissors.tres": 2,
+    "res://data/cards/paper_demolisher.tres": 2,
+    "res://data/cards/rock_demolisher.tres": 2,
+    "res://data/cards/rooter_paper.tres": 2,
+    "res://data/cards/rooter_rock.tres": 2,
+    "res://data/cards/rooter_scissors.tres": 2,
+    "res://data/cards/scissors_demolisher.tres": 2,
+    "res://data/cards/tactical_bomb_paper.tres": 2,
+    "res://data/cards/tactical_bomb_rock.tres": 2,
+    "res://data/cards/tactical_bomb_scissors.tres": 2,
+    "res://data/cards/taunt_paper.tres": 2,
+    "res://data/cards/taunt_rock.tres": 2,
+    "res://data/cards/taunt_scissors.tres": 2,
+    "res://data/cards/umbrella_open_paper.tres": 2
+  }
+}

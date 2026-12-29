@@ -25,7 +25,12 @@ signal transport_interrupted
 signal transport_restored
 signal server_error(message: String)
 
-const CONFIG_PATH := "user://rps_online.cfg"
+const PROTOCOL := 7
+const TEST_CONFIG = preload("res://meta/meta_test_config.gd")
+
+func _config_path() -> String:
+	return "user://rps_online_test.cfg" if TEST_CONFIG.enabled() else "user://rps_online.cfg"
+
 const FIXED_SERVER_URL := "https://game.lingonikacademy.ir"
 const LOBBY_POLL_SECONDS := 1.5
 const MATCH_POLL_SECONDS := 0.20
@@ -34,6 +39,7 @@ const MAX_POLL_FAILURES := 60
 var server_url: String = FIXED_SERVER_URL
 var username: String = "Player"
 var token: String = ""
+var _session: String = ""
 var user: Dictionary = {}
 var current_match: Dictionary = {}
 
@@ -96,19 +102,10 @@ func _process(delta: float) -> void:
 		_start_poll()
 
 func configure(new_username: String) -> void:
-	var previous_username := username
 	server_url = FIXED_SERVER_URL
 	username = new_username.strip_edges()
 	if username.length() < 2:
 		username = "Player"
-
-	if (
-		not previous_username.is_empty()
-		and username.to_lower() != previous_username.to_lower()
-	):
-		token = ""
-		user.clear()
-		current_match.clear()
 
 	_save_config()
 
@@ -133,6 +130,8 @@ func connect_server(new_username: String = "") -> void:
 		# Connecting from the Online Lobby means "I want a fresh lobby".
 		# The server must close any abandoned room from an older play session
 		# instead of auto-resuming it.
+		"protocol_version": PROTOCOL,
+		"test": TEST_CONFIG.enabled(),
 		"fresh_lobby": true
 	})
 	var headers := PackedStringArray(["Content-Type: application/json"])
@@ -184,7 +183,7 @@ func join_matchmaking(mode: String) -> void:
 	# match payload immediately; the server independently closes the old room.
 	current_match.clear()
 	_poll_wait = 0.0
-	_send({"type": "matchmaking_join", "mode": mode, "setup": {}, "protocol_version": 6})
+	_send({"type": "matchmaking_join", "mode": mode, "setup": {}, "protocol_version": PROTOCOL})
 
 func cancel_matchmaking() -> void:
 	_send({"type": "matchmaking_cancel"})
@@ -194,10 +193,10 @@ func leave_current_match() -> void:
 	# Used when the player intentionally leaves an online room. Clear local
 	# state first so no stale room can affect the lobby while the command is
 	# traveling over HTTPS.
+	if _connected and not current_match.is_empty():
+		_send({"type": "match_leave"})
 	current_match.clear()
 	_poll_wait = 0.0
-	if _connected:
-		_send({"type": "match_leave"})
 
 
 func invite_friend(user_id: int, mode: String) -> void:
@@ -252,6 +251,8 @@ func _send(payload: Dictionary) -> void:
 		return
 
 	var queued := payload.duplicate(true)
+	if not current_match.is_empty() and payload["type"] in ["match_leave", "match_setup", "hidden_action", "public_action", "turn_ready", "reveal_ready", "turn_complete", "client_fault"]:
+		queued["match_id"] = current_match["match_id"]
 	if not queued.has("client_command_id"):
 		_command_sequence += 1
 		queued["client_command_id"] = "%s-%s" % [
@@ -306,10 +307,16 @@ func _on_auth_completed(
 
 	var payload = JSON.parse_string(body.get_string_from_utf8())
 	if not (payload is Dictionary) or not bool(payload.get("ok", false)):
-		status_changed.emit("Invalid server response")
 		disconnected.emit()
+		status_changed.emit(String(payload.get("message", "Invalid response")) if payload is Dictionary else "Invalid response")
 		return
 
+	if int(payload.get("protocol_version", -1)) != PROTOCOL or payload.get("test") != TEST_CONFIG.enabled():
+		disconnected.emit()
+		status_changed.emit("Wrong server or protocol")
+		return
+	RPSMeta.sync_online_account(payload["account"])
+	_session = String(payload["session"])
 	token = String(payload.get("token", ""))
 	user = payload.get("user", {}) as Dictionary
 	_connected = not token.is_empty() and not user.is_empty()
@@ -335,6 +342,14 @@ func _on_poll_completed(
 	body: PackedByteArray
 ) -> void:
 	_poll_in_flight = false
+	if _connected and response_code in [401, 409]:
+		_connected = false
+		if not current_match.is_empty():
+			state_desync.emit({"reason": "session_expired"})
+		current_match.clear()
+		status_changed.emit("Session expired. Reconnect.")
+		disconnected.emit()
+		return
 	if not _connected:
 		return
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
@@ -502,6 +517,7 @@ func _handle_packet(payload: Dictionary) -> void:
 			status_changed.emit("Matchmaking cancelled")
 		"match_found":
 			current_match = payload.duplicate(true)
+			RPSMeta.sync_online_account(payload["account"], String(payload["match_id"]))
 			status_changed.emit("Match found")
 			match_found.emit(current_match)
 		"match_resume":
@@ -559,12 +575,16 @@ func _handle_packet(payload: Dictionary) -> void:
 			pass
 
 func _api_url(path: String) -> String:
-	return "%s%s" % [_normalize_base_url(server_url), path]
+	if TEST_CONFIG.enabled():
+		var url := OS.get_environment("DIVKUB_TEST_URL").strip_edges()
+		return (FIXED_SERVER_URL + "/test" if url.is_empty() else _normalize_base_url(url)) + path
+	return FIXED_SERVER_URL + path
 
 func _auth_headers() -> PackedStringArray:
 	return PackedStringArray([
 		"Content-Type: application/json",
-		"X-RPS-Token: %s" % token
+		"X-RPS-Token: %s" % token,
+		"X-RPS-Session: %s" % _session
 	])
 
 func _normalize_base_url(value: String) -> String:
@@ -590,7 +610,7 @@ func _normalize_base_url(value: String) -> String:
 
 func _load_config() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(CONFIG_PATH) != OK:
+	if cfg.load(_config_path()) != OK:
 		return
 	server_url = FIXED_SERVER_URL
 	username = String(cfg.get_value("online", "username", username))
@@ -600,4 +620,4 @@ func _save_config() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("online", "username", username)
 	cfg.set_value("online", "token", token)
-	cfg.save(CONFIG_PATH)
+	cfg.save(_config_path())
