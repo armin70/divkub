@@ -15,8 +15,13 @@ func _run() -> void:
 	if preview:
 		assert(not meta.debug_set_champion_level("rostam", 20))
 		assert(session._api_url("/health") == "https://game.lingonikacademy.ir/health")
-	else:
-		assert(session._api_url("/health") != "https://game.lingonikacademy.ir/health")
+	assert(session._api_url("/health") == "https://game.lingonikacademy.ir/health")
+	assert(session.server_protocol == 6)
+	var presets := ConfigFile.new()
+	assert(presets.load("res://export_presets.cfg") == OK)
+	assert(not presets.has_section("preset.2"))
+	for section in ["preset.0", "preset.1"]:
+		assert(presets.get_value(section, "exclude_filter").contains("game/playground/*"))
 	var rules = JSON.parse_string(FileAccess.get_file_as_string("res://server/rules.json"))
 	for level in range(1,21):
 		assert(ChampionSkillCatalog.capacity(level) == int(rules.capacity[level]))

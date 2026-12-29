@@ -26,6 +26,7 @@ signal transport_restored
 signal server_error(message: String)
 
 const PROTOCOL := 7
+var server_protocol := 6
 const TEST_CONFIG = preload("res://meta/meta_test_config.gd")
 
 func _config_path() -> String:
@@ -131,7 +132,7 @@ func connect_server(new_username: String = "") -> void:
 		# The server must close any abandoned room from an older play session
 		# instead of auto-resuming it.
 		"protocol_version": PROTOCOL,
-		"test": TEST_CONFIG.enabled(),
+		"test": false,
 		"fresh_lobby": true
 	})
 	var headers := PackedStringArray(["Content-Type: application/json"])
@@ -183,7 +184,7 @@ func join_matchmaking(mode: String) -> void:
 	# match payload immediately; the server independently closes the old room.
 	current_match.clear()
 	_poll_wait = 0.0
-	_send({"type": "matchmaking_join", "mode": mode, "setup": {}, "protocol_version": PROTOCOL})
+	_send({"type": "matchmaking_join", "mode": mode, "setup": {}, "protocol_version": server_protocol})
 
 func cancel_matchmaking() -> void:
 	_send({"type": "matchmaking_cancel"})
@@ -311,12 +312,15 @@ func _on_auth_completed(
 		status_changed.emit(String(payload.get("message", "Invalid response")) if payload is Dictionary else "Invalid response")
 		return
 
-	if int(payload.get("protocol_version", -1)) != PROTOCOL or payload.get("test") != TEST_CONFIG.enabled():
+	# The shared-host v6 login omits protocol_version.
+	server_protocol = int(payload.get("protocol_version", 6))
+	if server_protocol not in [6, PROTOCOL] or bool(payload.get("test", false)):
 		disconnected.emit()
 		status_changed.emit("Wrong server or protocol")
 		return
-	RPSMeta.sync_online_account(payload["account"])
-	_session = String(payload["session"])
+	_session = String(payload.get("session", ""))
+	if server_protocol == PROTOCOL:
+		RPSMeta.sync_online_account(payload["account"])
 	token = String(payload.get("token", ""))
 	user = payload.get("user", {}) as Dictionary
 	_connected = not token.is_empty() and not user.is_empty()
@@ -517,7 +521,8 @@ func _handle_packet(payload: Dictionary) -> void:
 			status_changed.emit("Matchmaking cancelled")
 		"match_found":
 			current_match = payload.duplicate(true)
-			RPSMeta.sync_online_account(payload["account"], String(payload["match_id"]))
+			if server_protocol == PROTOCOL:
+				RPSMeta.sync_online_account(payload["account"], String(payload["match_id"]))
 			status_changed.emit("Match found")
 			match_found.emit(current_match)
 		"match_resume":
@@ -575,17 +580,13 @@ func _handle_packet(payload: Dictionary) -> void:
 			pass
 
 func _api_url(path: String) -> String:
-	if TEST_CONFIG.enabled():
-		var url := OS.get_environment("DIVKUB_TEST_URL").strip_edges()
-		return (FIXED_SERVER_URL + "/test" if url.is_empty() else _normalize_base_url(url)) + path
 	return FIXED_SERVER_URL + path
 
 func _auth_headers() -> PackedStringArray:
-	return PackedStringArray([
-		"Content-Type: application/json",
-		"X-RPS-Token: %s" % token,
-		"X-RPS-Session: %s" % _session
-	])
+	var headers := PackedStringArray(["Content-Type: application/json", "X-RPS-Token: %s" % token])
+	if not _session.is_empty():
+		headers.append("X-RPS-Session: %s" % _session)
+	return headers
 
 func _normalize_base_url(value: String) -> String:
 	var result := value.strip_edges()

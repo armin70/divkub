@@ -768,17 +768,10 @@ func _try_choose_hero_ground_slot(screen_position: Vector2) -> bool:
 	if online_mode and not rush_mode_enabled and online_session != null:
 		online_setup_stage = "waiting_hero"
 		var key := _online_hero_name(hero_setup_definition)
-		online_session.submit_match_setup(
-			"hero",
-			{
-				"hero_kind": key,
-				"skills": RPSMeta.get_champion_loadout(key),
-				"test_level": int(RPSMeta.get_champion_progress(key)["level"]) if RPSMeta.is_test_mode() else 0,
-				"hero_slot": _online_slot_name(
-					hero_setup_slot_id
-				)
-			}
-		)
+		var setup := {"hero_kind": key, "hero_slot": _online_slot_name(hero_setup_slot_id)}
+		if online_session.server_protocol >= 7:
+			setup["skills"] = [] if RPSMeta.is_test_mode() else RPSMeta.get_champion_loadout(key)
+		online_session.submit_match_setup("hero", setup)
 		print("ONLINE SETUP | local Hero submitted")
 
 	return true
@@ -1078,10 +1071,9 @@ func _online_player_digest(player_id: int) -> Array:
 			slot_id,
 			_online_card_digest(player.board.get_card(slot_id))
 		])
-	return [
+	var digest: Array = [
 		player_id,
 		_online_scalar_digest(player),
-		player.meta_skills, player.meta_cycle_seen, player.meta_flags, player.meta_skill_used_turns,
 		_online_card_digest(player.hero),
 		board_data,
 		_online_collection_digest(player.hand),
@@ -1091,6 +1083,9 @@ func _online_player_digest(player_id: int) -> Array:
 		_online_collection_digest(player.pending_hero_rewards),
 		_online_collection_digest(player.pending_mommy_rewards)
 	]
+	if online_session != null and online_session.server_protocol >= 7:
+		digest.append_array([player.meta_skills, player.meta_cycle_seen, player.meta_flags, player.meta_skill_used_turns])
+	return digest
 
 
 func _online_dealer_digest() -> Array:
@@ -3992,7 +3987,8 @@ func _apply_online_game_over_commit(payload: Dictionary) -> void:
 		return
 	online_game_over_committed = true
 	_finish_game()
-	RPSMeta.sync_online_account(payload["account"])
+	if payload.has("account"):
+		RPSMeta.sync_online_account(payload["account"])
 
 
 func _apply_online_state_desync(payload: Dictionary) -> void:
