@@ -377,13 +377,11 @@ var hero_ground_selection_active: bool = false
 var hero_slot_highlight_places: Array[CardPlace3D] = []
 
 
-const HERO_ACTIVE_FEEDBACK_DURATION: float = 0.95
 const HERO_ACTIVE_FEEDBACK_RADIUS: float = 0.46
 const HERO_ACTIVE_FEEDBACK_RISE: float = 0.38
 
 # Afrasiab gets a stronger armed/triggered presentation because the effect is
 # delayed until he loses to the opposing Champion later in the battle.
-const AFRASIAB_ACTIVE_FEEDBACK_DURATION: float = 1.35
 const AFRASIAB_POISON_FLY_TIME: float = 0.52
 const AFRASIAB_POISON_FLY_STAGGER: float = 0.16
 const AFRASIAB_POISON_FLY_HEIGHT: float = 0.72
@@ -1348,163 +1346,30 @@ func _play_hero_active_ground_feedback(player_id: int) -> void:
 	if hero_view == null or not is_instance_valid(hero_view):
 		return
 
-	var is_afrasiab: bool = (
-		hero_def.hero_kind == HeroDefinition.HeroKind.AFRASIAB
-	)
-	var feedback_duration: float = (
-		AFRASIAB_ACTIVE_FEEDBACK_DURATION
-		if is_afrasiab
-		else HERO_ACTIVE_FEEDBACK_DURATION
-	)
+	if not hero_view.is_face_up or not hero_view.is_visible_in_tree():
+		return
+	var duration := _combat_flash(hero_def.hero_kind, hero_view.global_position, hero_view)
+	await get_tree().create_timer(duration).timeout
 
-	var effect_root := Node3D.new()
-	effect_root.name = "HeroActiveFeedback_%s" % hero_def.kind_name()
-	runtime_cards.add_child(effect_root)
-	effect_root.global_position = (
-		hero_view.global_position
-		+ Vector3(0.0, 0.14, 0.0)
-	)
 
-	# A thin glowing disk expands just above the Hero card, so it never
-	# disappears under the table/board mesh.
-	var pulse := MeshInstance3D.new()
-	pulse.name = "GroundPulse"
-	var pulse_mesh := CylinderMesh.new()
-	pulse_mesh.top_radius = (
-		HERO_ACTIVE_FEEDBACK_RADIUS * 1.22
-		if is_afrasiab
-		else HERO_ACTIVE_FEEDBACK_RADIUS
-	)
-	pulse_mesh.bottom_radius = pulse_mesh.top_radius
-	pulse_mesh.height = 0.012
-	pulse.mesh = pulse_mesh
-	pulse.scale = Vector3(0.20, 1.0, 0.20)
-	pulse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pulse.transparency = 0.08
+const Flourish = preload("res://game/vfx/combat_flourish.gd")
 
-	var pulse_material := StandardMaterial3D.new()
-	pulse_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if is_afrasiab:
-		# Poison Trap has its own unmistakable purple/green identity.
-		pulse_material.albedo_color = Color(0.72, 0.20, 0.96, 1.0)
-	elif player_id == local_player_id:
-		pulse_material.albedo_color = Color(0.20, 0.90, 1.0, 1.0)
-	else:
-		pulse_material.albedo_color = Color(1.0, 0.34, 0.26, 1.0)
-	pulse.material_override = pulse_material
-	effect_root.add_child(pulse)
+func _combat_flash(style: int, point: Vector3, anchor: Node3D = null) -> float:
+	var layer := CanvasLayer.new()
+	layer.name = "CombatFlourish"
+	layer.layer = 5
+	add_child(layer)
+	var fx := Flourish.new()
+	layer.add_child(fx)
+	fx.start(style, point, anchor)
+	return fx.duration
 
-	# Afrasiab gets a second outer pulse so "armed" cannot be confused with a
-	# normal card highlight.
-	var outer_pulse: MeshInstance3D = null
-	if is_afrasiab:
-		outer_pulse = MeshInstance3D.new()
-		outer_pulse.name = "PoisonTrapOuterPulse"
-		var outer_mesh := CylinderMesh.new()
-		outer_mesh.top_radius = HERO_ACTIVE_FEEDBACK_RADIUS * 1.55
-		outer_mesh.bottom_radius = HERO_ACTIVE_FEEDBACK_RADIUS * 1.55
-		outer_mesh.height = 0.009
-		outer_pulse.mesh = outer_mesh
-		outer_pulse.scale = Vector3(0.18, 1.0, 0.18)
-		outer_pulse.cast_shadow = (
-			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		)
-		outer_pulse.transparency = 0.22
-		var outer_material := StandardMaterial3D.new()
-		outer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		outer_material.albedo_color = Color(0.36, 1.0, 0.34, 1.0)
-		outer_pulse.material_override = outer_material
-		effect_root.add_child(outer_pulse)
 
-	var label := Label3D.new()
-	label.name = "ActivePowerLabel"
-	label.position = Vector3(0.0, HERO_ACTIVE_FEEDBACK_RISE, 0.0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.font_size = 42 if is_afrasiab else 34
-	label.outline_size = 10 if is_afrasiab else 8
-
-	if is_afrasiab:
-		label.text = (
-			"POISON TRAP ARMED!"
-			if player_id == local_player_id
-			else "ENEMY POISON TRAP ARMED!"
-		)
-	else:
-		label.text = (
-			"%s ACTIVE!" % hero_def.active_title
-			if player_id == local_player_id
-			else "OPPONENT: %s" % hero_def.active_title
-		)
-
-	effect_root.add_child(label)
-
-	# Make Afrasiab's card itself punch forward twice when the trap is armed.
-	if is_afrasiab:
-		var original_scale: Vector3 = hero_view.scale
-		var hero_pulse_tween := create_tween()
-		hero_pulse_tween.tween_property(
-			hero_view,
-			"scale",
-			original_scale * 1.13,
-			0.11
-		).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		hero_pulse_tween.tween_property(
-			hero_view,
-			"scale",
-			original_scale,
-			0.12
-		)
-		hero_pulse_tween.tween_property(
-			hero_view,
-			"scale",
-			original_scale * 1.08,
-			0.10
-		)
-		hero_pulse_tween.tween_property(
-			hero_view,
-			"scale",
-			original_scale,
-			0.14
-		)
-
-	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(
-		pulse,
-		"scale",
-		Vector3(1.65, 1.0, 1.65),
-		feedback_duration
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(
-		pulse,
-		"transparency",
-		1.0,
-		feedback_duration
-	)
-	if outer_pulse != null:
-		tween.tween_property(
-			outer_pulse,
-			"scale",
-			Vector3(1.30, 1.0, 1.30),
-			feedback_duration
-		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		tween.tween_property(
-			outer_pulse,
-			"transparency",
-			1.0,
-			feedback_duration
-		)
-	tween.tween_property(
-		label,
-		"position",
-		Vector3(0.0, HERO_ACTIVE_FEEDBACK_RISE + 0.22, 0.0),
-		feedback_duration
-	)
-
-	await tween.finished
-	if is_instance_valid(effect_root):
-		effect_root.queue_free()
+func _card_contact(act: BattleAct) -> void:
+	var a := card_views.get(act.attacker.instance_id) as Node3D
+	var b := card_views.get(act.defender.instance_id) as Node3D
+	if is_instance_valid(a) and is_instance_valid(b):
+		_combat_flash(Flourish.HIT, a.global_position.lerp(b.global_position, 0.5))
 
 
 func _on_afrasiab_poison_inserted(
@@ -7926,6 +7791,8 @@ func _animate_player_vs_dealer_wave(
 		return
 
 	await attack_tween.finished
+	for contact in valid_acts:
+		_card_contact(contact)
 
 	# Make the Dealer visibly absorb the hit. This is the key visual
 	# distinction from PvP, where both player cards travel to a midpoint.
@@ -8585,6 +8452,7 @@ func _animate_player_vs_dealer(
 	)
 
 	await attack_tween.finished
+	_card_contact(act)
 
 	var fallback_positions: Dictionary = {
 		act.attacker.instance_id: attacker_start
@@ -8760,6 +8628,31 @@ func _clash_overlay(sprite: Sprite3D, view: Node3D, act: BattleAct) -> Node3D:
 	return smoke
 
 
+# Only the two cinematic copies move. Their HP labels inherit each transform.
+func _hero_collision(left: Sprite3D, right: Sprite3D) -> void:
+	var home := [left.position, right.position]
+	var center := left.position.lerp(right.position, 0.5)
+	var duration := clash_show_duration_seconds
+	var motion := create_tween().set_parallel()
+	for i in 2:
+		var sprite := left if i == 0 else right
+		var side := -1.0 if i == 0 else 1.0
+		var extent := sprite.texture.get_width() * sprite.pixel_size * sprite.scale.x * 0.41
+		var hit := center + Vector3.RIGHT * side * minf(extent, 2.45)
+		var start: Vector3 = home[i]
+		var windup := start + Vector3.RIGHT * side * 0.48
+		var recoil := start + Vector3.RIGHT * side * 0.26
+		motion.tween_property(sprite, "position", windup, duration*0.14).set_delay(duration*0.16).set_trans(Tween.TRANS_SINE)
+		motion.tween_property(sprite, "position", hit, duration*0.10).from(windup).set_delay(duration*0.30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		motion.tween_property(sprite, "position", recoil, duration*0.12).from(hit).set_delay(duration*0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		motion.tween_property(sprite, "position", start, duration*0.12).from(recoil).set_delay(duration*0.54).set_trans(Tween.TRANS_SINE)
+	motion.tween_callback(_combat_flash.bind(Flourish.CLASH, left.get_parent().to_global(center))).set_delay(duration*0.40)
+	motion.tween_interval(duration)
+	await motion.finished
+	left.position = home[0]
+	right.position = home[1]
+
+
 func _play_special_clash_for_act(
 	act: BattleAct,
 	first_view: Node3D,
@@ -8808,8 +8701,10 @@ func _play_special_clash_for_act(
 		if animation != null and animation.has_animation("Idle"):
 			animation.stop()
 			animation.play("Idle")
-	print("[CLASH] Existing scene is visible; card textures assigned; no transforms changed.")
-	await get_tree().create_timer(clash_show_duration_seconds).timeout
+	if act.attacker.is_hero() and act.defender.is_hero():
+		await _hero_collision(left_card, right_card)
+	else:
+		await get_tree().create_timer(clash_show_duration_seconds).timeout
 	for overlay in [left_overlay, right_overlay]:
 		if is_instance_valid(overlay):
 			overlay.hide()
@@ -8928,6 +8823,7 @@ func _animate_player_clash(
 	)
 
 	await clash_tween.finished
+	_card_contact(act)
 
 	var result_tracker: Dictionary = \
 		_start_local_result_vfx_for_act(act)
