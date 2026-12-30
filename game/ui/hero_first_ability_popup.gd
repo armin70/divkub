@@ -3,7 +3,12 @@ extends CanvasLayer
 ## One inspector for both revealed heroes. Read loadouts from this match only.
 const Skills = preload("res://meta/champion_skill_catalog.gd")
 const MenuArt = preload("res://ui/menu/menu_skin.gd")
-var _tabs: HBoxContainer
+var _stage: Control
+var _panel: PanelContainer
+var _hint: Label
+var _hero_art: TextureRect
+var _tutorial: Node
+var _lesson := -1
 var _selected_id := ""
 var _hero_key := ""
 var _equipped: Array[String] = []
@@ -12,7 +17,6 @@ var _buttons: Dictionary = {}
 var _card: CardInstance
 var _controller: Node
 var _shield: Button
-var _portrait: TextureRect
 var _title: Label
 var _description: Label
 var _cost: Label
@@ -39,7 +43,13 @@ func show_hero(card: CardInstance, card_view: Node3D) -> void:
 	if player == null or player.hero != card:
 		return
 	_hero_key = RPSMeta.champion_id_from_hero(card.get_hero_definition())
-	_equipped.assign(player.meta_skills)
+	_tutorial = _controller.get("tutorial_controller")
+	_lesson = int(_tutorial.frame_index) if is_instance_valid(_tutorial) and _tutorial.active else -1
+	if _lesson >= 0 and (_lesson not in [10,11,39,40] or card.owner_id != _controller.local_player_id):
+		return
+	_equipped.clear()
+	if _lesson < 0:
+		_equipped.assign(player.meta_skills)
 	if not _controller.tree_exiting.is_connected(hide_popup):
 		_controller.tree_exiting.connect(hide_popup, CONNECT_ONE_SHOT)
 	# A hold shares its initial press with the drag handler. Cancel the drag
@@ -52,69 +62,92 @@ func show_hero(card: CardInstance, card_view: Node3D) -> void:
 		if _controller.has_method("_clear_drop_highlight"):
 			_controller.call("_clear_drop_highlight")
 	var definition: HeroDefinition = card.get_hero_definition()
-	_portrait.texture = definition.front_texture
-	for child in _tabs.get_children():
-		_tabs.remove_child(child)
+	_hero_art.texture = load("res://assets/menu/champions/portrait_%s_default.png" % _hero_key)
+	for child in _buttons.values():
+		_stage.remove_child(child)
 		child.queue_free()
 	_buttons.clear()
-	_add_skill("", definition.front_texture)
-	for equipped in [true, false]:
-		for skill in Skills.get_skills(_hero_key):
-			var id := String(skill.id)
-			if _equipped.has(id) == equipped:
-				_add_skill(id, load("res://assets/menu/champions/skills/%s_normal.png" % id))
+	_add_skill("")
+	for id in _equipped:
+		_add_skill(id)
+	_hint.text = "روی خشم بزن تا ببینی چه کار می‌کنه" if _lesson in [10,11] else ("روی خشم بزن و بعد فعالش کن" if _lesson >= 0 else "برای دیدن توضیحات، روی توانایی بزن")
+	_panel.hide()
+	_hint.show()
 	visible = true
-	_select_skill("")
-	# The tutorial will advance ONLY when the actual Hero is held, not when
-	# its speech bubble is clicked. This callback is optional in other modes.
+	_layout()
 	_notify_tutorial("notify_hero_ability_opened")
-	print("[HeroFirstAbility] OPEN | %s" % definition.display_name)
 
-func _add_skill(id: String, icon: Texture2D) -> void:
-	var button := Button.new()
+func _layout() -> void:
+	var viewport := get_viewport().get_visible_rect().size
+	var factor := minf(viewport.x / 1600.0, viewport.y / 900.0)
+	_stage.scale = Vector2.ONE * factor
+	_stage.position = viewport * 0.5 - Vector2(800,450) * factor
+	_hero_art.position = Vector2(545,191) if not _panel.visible else Vector2(1020,191)
+	_hint.position = Vector2(425,817)
+	var i := 0
+	for button: Control in _buttons.values():
+		var offset := i - (_buttons.size() - 1) * 0.5
+		button.position = Vector2(_hero_art.position.x + 201 + offset * 110, 50 + offset * offset * 18)
+		i += 1
+
+func _add_skill(id: String) -> void:
+	var button := TextureButton.new()
 	button.name = id if id != "" else "Primary"
-	button.icon = icon
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	button.expand_icon = true
-	button.custom_minimum_size = Vector2(124, 146)
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_constant_override("icon_max_width", 94)
-	button.add_theme_font_size_override("font_size", 22)
-	var highlight := StyleBoxFlat.new()
-	highlight.bg_color = Color("144658")
-	highlight.border_color = Color("73e7e0")
-	highlight.set_border_width_all(3)
-	highlight.set_corner_radius_all(10)
-	button.add_theme_stylebox_override("pressed", highlight)
-	button.add_theme_stylebox_override("hover_pressed", highlight)
-	button.toggle_mode = true
-	button.pressed.connect(_select_skill.bind(id))
-	_tabs.add_child(button)
-	_buttons[id] = button
-	if id == "":
-		button.text = "اصلی"
-	elif _equipped.has(id):
-		button.text = "مجهز"
-		button.add_theme_color_override("font_color", Color("73e7e0"))
+	button.ignore_texture_size = true
+	button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	button.size = Vector2(108,108)
+	if id != "":
+		var path := "res://assets/menu/champions/skills/" + id
+		button.texture_normal = load(path + "_normal.png")
+		button.texture_hover = load(path + "_focus.png")
+		button.texture_pressed = load(path + "_pressed.png")
 	else:
-		button.text = "معرفی"
+		button.draw.connect(_draw_primary.bind(button))
+		button.mouse_entered.connect(button.queue_redraw)
+		button.mouse_exited.connect(button.queue_redraw)
+	button.pressed.connect(_select_skill.bind(id))
+	_stage.add_child(button)
+	_buttons[id] = button
+	button.pivot_offset = button.size / 2
+	button.scale = Vector2.ONE * 0.65
+	button.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(button,"scale",Vector2.ONE,0.22)
+
+func _draw_primary(button: TextureButton) -> void:
+	var accent: Color = {"rostam":Color("ff6931"), "tahmineh":Color("57ceff"), "afrasiab":Color("97e745")}[_hero_key]
+	var c := Vector2(54,54)
+	for radius in [54,50,45,41]:
+		var points := PackedVector2Array()
+		for i in 8:
+			points.append(c + Vector2.UP.rotated(i * PI/4.0) * radius)
+		var ink: Color = {54:Color("191320"),50:Color("ffd582"),45:accent,41:accent.darkened(0.75)}[radius]
+		button.draw_colored_polygon(points,ink)
+	var shapes := {
+		"rostam":[[59,17],[29,58],[49,58],[42,91],[80,46],[60,46],[72,24]],
+		"tahmineh":[[54,22],[82,32],[77,65],[54,87],[31,65],[26,32]],
+		"afrasiab":[[54,19],[78,57],[74,74],[54,86],[34,74],[30,57]]}
+	var symbol := PackedVector2Array()
+	for point in shapes[_hero_key]:
+		symbol.append(Vector2(point[0],point[1]))
+	button.draw_colored_polygon(symbol, Color.WHITE if button.is_hovered() else Color("fff3bc"))
+	if _hero_key != "rostam":
+		button.draw_circle(Vector2(54,55),11,accent.darkened(0.4))
 
 func _select_skill(id: String) -> void:
 	if _card == null:
 		return
 	_selected_id = id
+	_panel.show()
+	_hint.hide()
+	_layout()
 	for key in _buttons:
-		var button: Button = _buttons[key]
-		button.set_pressed_no_signal(key == id)
-		button.self_modulate = Color.WHITE if key == id or key == "" or _equipped.has(key) else Color("acabb9")
+		_buttons[key].modulate = Color.WHITE if key == id else Color("b0a7b6")
 	var hero := _card.get_hero_definition()
 	var side := "قهرمان من" if _card.owner_id == _controller.get("local_player_id") else "قهرمان حریف"
 	var info := _ability_text(hero)
 	var title := String(info.title)
 	_description.text = String(info.description)
 	_cost.text = "توانایی اصلی  •  %d مانا" % hero.active_mana_cost
-	_activate.visible = true
+	_activate.visible = _lesson < 0 or _lesson in [39,40]
 	_activate.text = "فعال‌کردن توانایی اولیه"
 	if id != "":
 		var skill := Skills.get_skill(_hero_key, id)
@@ -168,6 +201,9 @@ func _update_activate_state() -> void:
 	if enemy:
 		_status.text = "مهارت‌های حریف فقط قابل مشاهده‌اند."
 		return
+	if _lesson in [10,11]:
+		_status.text = "فعلاً فقط خشم رو بشناس. کمی جلوتر با هم فعالش می‌کنیم."
+		return
 	if not _activate.visible:
 		_status.text = "این مهارت به‌صورت خودکار عمل می‌کند."
 		return
@@ -179,7 +215,7 @@ func _update_activate_state() -> void:
 	_status.text = "در حال حاضر شرایط استفاده از این توانایی را نداری." if _activate.disabled else ""
 
 func _process(_delta: float) -> void:
-	if visible and _card != null and _activate.visible:
+	if visible and _panel.visible and _card != null and _activate.visible:
 		_update_activate_state()
 
 func _on_activate() -> void:
@@ -210,6 +246,8 @@ func _notify_tutorial(method: String) -> void:
 		tutorial.call(method, _card)
 
 func hide_popup() -> void:
+	if visible and _lesson in [10,11] and _panel.visible and is_instance_valid(_tutorial) and _tutorial.frame_index == 11:
+		_notify_tutorial("notify_hero_details_closed")
 	visible = false
 	_card = null
 
@@ -233,13 +271,26 @@ func _build_ui() -> void:
 	_shield.pressed.connect(hide_popup)
 	root.add_child(_shield)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(center)
-
+	_stage = Control.new()
+	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_stage)
+	_hero_art = TextureRect.new()
+	_hero_art.size = Vector2(510,620)
+	_hero_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hero_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hero_art.mouse_filter = Control.MOUSE_FILTER_STOP
+	_stage.add_child(_hero_art)
+	_hint = Label.new()
+	_hint.size = Vector2(750,60)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_override("font",MenuArt.FONT)
+	_hint.add_theme_font_size_override("font_size",31)
+	_stage.add_child(_hint)
+	get_viewport().size_changed.connect(_layout)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(1060, 620)
+	_panel = panel
+	panel.position = Vector2(68,238)
+	panel.custom_minimum_size = Vector2(850,450)
 	panel.theme = Theme.new()
 	panel.theme.default_font = MenuArt.FONT
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -253,7 +304,7 @@ func _build_ui() -> void:
 	style.content_margin_top = 18
 	style.content_margin_bottom = 18
 	panel.add_theme_stylebox_override("panel", style)
-	center.add_child(panel)
+	_stage.add_child(panel)
 
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)
@@ -263,29 +314,17 @@ func _build_ui() -> void:
 	heading.add_theme_constant_override("separation", 16)
 	column.add_child(heading)
 
-	_portrait = TextureRect.new()
-	_portrait.custom_minimum_size = Vector2(94, 110)
-	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	heading.add_child(_portrait)
-
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.text_direction = Control.TEXT_DIRECTION_RTL
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 38)
+	_title.add_theme_font_size_override("font_size", 29)
 	_title.add_theme_color_override("font_color", Color("f6d79a"))
 	heading.add_child(_title)
 
-	_tabs = HBoxContainer.new()
-	_tabs.layout_direction = Control.LAYOUT_DIRECTION_RTL
-	_tabs.add_theme_constant_override("separation", 10)
-	column.add_child(_tabs)
-
 	_description = Label.new()
-	_description.custom_minimum_size = Vector2(1000, 112)
+	_description.custom_minimum_size = Vector2(800, 112)
 	_description.text_direction = Control.TEXT_DIRECTION_RTL
 	_description.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

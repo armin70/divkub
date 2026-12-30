@@ -1223,6 +1223,8 @@ func _on_meta_skill_requested(skill_id: String) -> void:
 	hud.refresh(state, local_player_id)
 
 func _on_special_attack_requested() -> void:
+	if tutorial_enabled and tutorial_controller != null and tutorial_controller.frame_index != 26:
+		return
 	if interaction_locked or engine == null or state == null:
 		return
 
@@ -1236,6 +1238,8 @@ func _on_special_attack_requested() -> void:
 		return
 
 	_play_special_attack_feedback(local_player_id)
+	if tutorial_enabled and tutorial_controller != null:
+		tutorial_controller._go_to(27)
 	_refresh_board_shield_visuals(true)
 	hud.refresh(state, local_player_id)
 
@@ -5609,6 +5613,8 @@ func _finish_card_drag(
 			await _refresh_hand_positions()
 			_refresh_pile_entities_for_player(local_player_id)
 			_refresh_hud_without_hidden_opponent_leak()
+			if tutorial_controller != null and tutorial_controller.is_active():
+				tutorial_controller.notify_successful_drop(card, original_zone, place.logical_id)
 			return
 
 		# PoisonBehavior (and any future on-play consumable) can remove the card

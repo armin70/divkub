@@ -197,6 +197,9 @@ func _get_special_energy_snapshot(
 		"energy"
 	]
 
+	if controller.tutorial_enabled:
+		dedicated_names.push_front("energy_points")
+
 	var available: Dictionary = {}
 	for property_info: Dictionary in player.get_property_list():
 		available[String(property_info.get("name", ""))] = true
