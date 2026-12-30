@@ -14,7 +14,7 @@ const TAHMINEH_DEF_PATH := "res://data/heroes/tahmineh_hero.tres"
 const PAPER_PATH := "res://data/cards/normal_paper.tres"
 const ROCK_PATH := "res://data/cards/normal_rock.tres"
 const SCISSORS_PATH := "res://data/cards/normal_scissors.tres"
-const COLLECTOR_PATH := "res://data/cards/collector_rock.tres"
+const COLLECTOR_PATH := "res://data/cards/collector_paper.tres"
 const DISABLER_PATH := "res://data/cards/disabler_rock.tres"
 const BUFFER_PATH := "res://data/cards/buffer_scissors.tres"
 const DEALER_SCISSORS_PATH := "res://data/cards/dealer_scissors.tres"
@@ -47,6 +47,8 @@ var bubble_click: Button
 var focus_a: Panel
 var focus_b: Panel
 var hand_icon: TextureRect
+var second_hand: TextureRect
+var skill_hand: TextureRect
 var hero_card_large: TextureRect
 var preview_cards: HBoxContainer
 
@@ -74,7 +76,7 @@ func prepare_match_state() -> void:
 	player.mana_capacity = 2
 	player.current_mana = 2
 	player.board_move_used_turn = -1
-	_set_dealer([DEALER_SCISSORS_PATH, DEALER_ROCK_PATH, DEALER_PAPER_PATH, DEALER_ROCK_PATH])
+	_set_dealer(["", "", DEALER_ROCK_PATH, DEALER_SCISSORS_PATH])
 
 
 func start() -> void:
@@ -116,9 +118,9 @@ func can_drop(card: CardInstance, place: CardPlace3D) -> bool:
 	if place.kind != CardPlace3D.Kind.PLAYER_BOARD or place.owner_id != match_controller.local_player_id:
 		return false
 	if frame_index == 16:
-		return can_start_drag(card) and place.logical_id == SlotID.Type.FRONT_MIDDLE_1
-	if frame_index == 36 or frame_index == 38:
 		return can_start_drag(card) and place.logical_id == SlotID.Type.FRONT_MIDDLE_0
+	if frame_index == 36 or frame_index == 38:
+		return can_start_drag(card) and place.logical_id == _player().hero.current_slot
 	return false
 
 
@@ -181,7 +183,10 @@ func notify_combat_finished() -> void:
 
 
 func sync_visual_visibility() -> void:
-	return
+	if not active: return
+	for card in _player().hand:
+		var view = match_controller.card_views.get(card.instance_id)
+		if view and view.is_face_up != (frame_index >= 3): view.set_face_up(frame_index >= 3)
 
 
 func skip() -> void:
@@ -263,6 +268,9 @@ func _show_frame(data: Dictionary) -> void:
 		width = maxf(260.0, bubble_rect.z * size.x)
 		height = maxf(108.0, bubble_rect.w * size.y)
 
+	if frame_index == 28:
+		x = size.x * 0.73
+		width = size.x * 0.25
 	width = minf(width, size.x - 20.0)
 	x = clampf(x, 8.0, size.x - width - 8.0)
 
@@ -344,7 +352,8 @@ func _focus_rect_for(key: String) -> Rect2:
 		"hero_hold_card","hero_slot","hero_power": return _card_rect(hero)
 		"enemy":
 			if _bot().hero: return _card_rect(match_controller.card_views.get(_bot().hero.instance_id))
-		"stack": return _slot(local,SlotID.Type.BACK_MIDDLE_1)
+		"bottom": return _slot(local,SlotID.Type.FRONT_LEFT)
+		"dealer_middle": return _slot(0,1).merge(_slot(0,2))
 		"board","middle","dealer","player_rows":
 			if key not in ["player_rows","middle"]:
 				for slot in DealerSlotID.all_slots():
@@ -355,9 +364,10 @@ func _focus_rect_for(key: String) -> Rect2:
 					for slot in SlotID.all_slots():
 						if key == "middle" and slot % 4 not in [1,2]: continue
 						result = _join(result,_slot(player,slot))
-		"hand","paper","scissors":
+		"hand","paper","scissors","special":
 			for card: CardInstance in _player().hand:
-				if key != "hand" and card.definition.card_id != StringName("normal_"+key): continue
+				if key == "special" and card.definition.resource_path not in [COLLECTOR_PATH,DISABLER_PATH,BUFFER_PATH]: continue
+				if key not in ["hand","special"] and card.definition.card_id != StringName("normal_"+key): continue
 				result = _join(result,_card_rect(match_controller.card_views.get(card.instance_id)))
 		"score":
 			var button: Node3D = match_controller.get_parent().find_child("SpecialButton",true,false)
@@ -425,41 +435,91 @@ func _card_rect(hero_view: Node3D) -> Rect2:
 	return Rect2(min_pos, max_pos - min_pos)
 
 
-func _place_pointer(rect: Rect2, viewport_size: Vector2) -> void:
-	# Small pointer, offset from the middle so it doesn't cover Rostam's face.
-	var pointer_size: Vector2 = hand_icon.size
-	var x := rect.position.x - pointer_size.x * 0.9 + sin(_focus_time*4.0)*7
-	var y := rect.get_center().y - pointer_size.y * 0.1
-	hand_icon.position = Vector2(
-		clampf(x, 0.0, maxf(0.0, viewport_size.x - pointer_size.x)),
-		clampf(y, 0.0, maxf(0.0, viewport_size.y - pointer_size.y))
-	)
-
+func _place_pointer(rect: Rect2, viewport_size: Vector2, icon: TextureRect, preferred := Vector2(1,-1)) -> void:
+	# The original fingertip is at (543, 20) in the hand sprite.
+	var width := clampf(viewport_size.y * 0.079, 56.0, 94.0)
+	icon.size = Vector2(width, width * 584.0 / 564.0)
+	var safe := Rect2(Vector2.ZERO, viewport_size).grow(-3)
+	var best := INF
+	var origin := Vector2.ZERO
+	var flip := Vector2.ZERO
+	for direction in [Vector2(1,1), Vector2(-1,1), Vector2(1,-1), Vector2(-1,-1)]:
+		var mirror: Vector2 = (Vector2.ONE + direction) * 0.5
+		var tip: Vector2 = rect.get_center() + rect.size * Vector2(0.33,0.22) * direction
+		var hotspot: Vector2 = Vector2(543.0/564.0,20.0/584.0)
+		if mirror.x > 0: hotspot.x = 1.0-hotspot.x
+		if mirror.y == 0: hotspot.y = 1.0-hotspot.y
+		var pos: Vector2 = tip - hotspot * icon.size
+		var bounds := Rect2(pos,icon.size)
+		var penalty := 0.0 if safe.encloses(bounds) else 100000.0
+		penalty += direction.distance_squared_to(preferred)
+		penalty += bounds.intersection(dialogue.get_rect()).get_area()
+		penalty += bounds.intersection(portrait.get_rect()).get_area()
+		if penalty < best:
+			best = penalty
+			origin = pos
+			flip = mirror
+	icon.flip_h = flip.x > 0
+	icon.flip_v = flip.y == 0
+	icon.position = origin.clamp(safe.position,safe.end-icon.size)
 
 func _draw_focus(key: String, size: Vector2, show_pointer: bool) -> void:
 	var rect := _focus_rect_for(key).intersection(Rect2(Vector2.ZERO,size))
 	if frame_index == 26 and not rect.has_area() and not message.text.begins_with("دکمهٔ حمله"):
 		# A narrow viewport can put the world button outside the camera.
 		message.text = "دکمهٔ حمله خارج از صفحه‌ست. برای اجرای حمله روی همین پیام بزن."
-	if rect.has_area() and dialogue.get_rect().intersects(rect) and rect.size.x < size.x * 0.65:
+	if frame_index not in [3,4,5,6] and rect.has_area() and dialogue.get_rect().intersects(rect) and rect.size.x < size.x * 0.65:
 		var old_x := dialogue.position.x
 		dialogue.position.x = 24 if rect.get_center().x > size.x*0.5 else size.x-dialogue.size.x-24
 		portrait.position.x += dialogue.position.x-old_x
 	focus_a.visible = rect.size != Vector2.ZERO
 	focus_b.visible = false
+	second_hand.hide()
+	skill_hand.hide()
+	if frame_index in [11,40]:
+		var popup = get_tree().root.get_node_or_null("HeroFirstAbilityPopup")
+		if popup and popup.visible:
+			var control: Control = popup._activate if popup._panel.visible else popup._buttons[""]
+			hand_icon.hide()
+			if control.is_visible_in_tree():
+				skill_hand.show()
+				_place_pointer(control.get_global_rect(),size,skill_hand,Vector2(-1,1))
+			return
+		show_pointer = true
 	hand_icon.visible = focus_a.visible and show_pointer
 	if not focus_a.visible:
 		return
 	focus_a.position = rect.position
 	focus_a.size = rect.size
 	if frame_index in [16,36,38]:
-		var target := _slot(match_controller.local_player_id,SlotID.Type.FRONT_MIDDLE_1) if frame_index == 16 else _card_rect(_active_local_hero_view())
+		var target := _slot(match_controller.local_player_id,SlotID.Type.FRONT_MIDDLE_0) if frame_index == 16 else _card_rect(_active_local_hero_view())
 		focus_b.visible = target.has_area()
 		focus_b.position = target.position
 		focus_b.size = target.size
 		if match_controller.dragged_card != null: rect = target
 	if hand_icon.visible:
-		_place_pointer(rect, size)
+		var local: int = match_controller.local_player_id
+		var preferred := Vector2(1,-1)
+		match frame_index:
+			3: rect = _slot(local,SlotID.Type.BACK_LEFT)
+			4: rect = _slot(0,DealerSlotID.Type.LEFT)
+			6,22,23:
+				var rows := frame_index == 6
+				rect = _slot(local,SlotID.Type.FRONT_MIDDLE_1) if rows else _slot(0,2)
+				var other := _slot(local,SlotID.Type.BACK_MIDDLE_0) if rows else _slot(0,1)
+				second_hand.visible = other.has_area()
+				_place_pointer(other,size,second_hand)
+			9,10: preferred = Vector2(-1,-1)
+			16,35,36,38,47:
+				if match_controller.dragged_card == null:
+					# Point within the exposed strip of an overlapping hand card.
+					rect.size.x = minf(rect.size.x,size.y*0.085)
+		_place_pointer(rect, size, hand_icon, preferred)
+	if frame_index == 32 or frame_index == 47:
+		var extra := _slot(match_controller.local_player_id,SlotID.Type.FRONT_LEFT if frame_index == 32 else SlotID.Type.FRONT_MIDDLE_1)
+		focus_b.visible = extra.has_area()
+		focus_b.position = extra.position
+		focus_b.size = extra.size
 
 func _show_preview(mode: String, size: Vector2) -> void:
 	hero_card_large.visible = mode == "hero"
@@ -474,8 +534,8 @@ func _show_preview(mode: String, size: Vector2) -> void:
 		if mode == "special":
 			paths = [COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH]
 		_fill_previews(paths)
-		preview_cards.position = Vector2(size.x * 0.29 if mode == "basic" else size.x * 0.59, size.y * 0.56)
-		preview_cards.size = Vector2(size.x * 0.49 if mode == "basic" else size.x * 0.39, size.y * 0.31)
+		preview_cards.position = size * (Vector2(0.255,maxf(0.42,dialogue.get_rect().end.y/size.y+0.01)) if mode == "basic" else Vector2(0.15,0.26))
+		preview_cards.size = size * (Vector2(0.49,0.36) if mode == "basic" else Vector2(0.56,0.49))
 
 
 func _fill_previews(paths: Array[String]) -> void:
@@ -522,6 +582,7 @@ func _build_ui() -> void:
 			focus_b = p
 
 	preview_cards = HBoxContainer.new()
+	preview_cards.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	preview_cards.visible = false
 	preview_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview_cards.add_theme_constant_override("separation", 10)
@@ -535,13 +596,22 @@ func _build_ui() -> void:
 	overlay.add_child(hero_card_large)
 
 	hand_icon = TextureRect.new()
-	hand_icon.texture = POINTER
-	hand_icon.size = Vector2(150, 126)
 	hand_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var sprite := AtlasTexture.new()
+	sprite.atlas = POINTER
+	sprite.region = Rect2(0,0,564,584)
+	hand_icon.texture = sprite
 	hand_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	hand_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hand_icon.visible = false
 	overlay.add_child(hand_icon)
+	second_hand = hand_icon.duplicate() as TextureRect
+	overlay.add_child(second_hand)
+	var skill_layer := CanvasLayer.new()
+	skill_layer.layer = 151
+	add_child(skill_layer)
+	skill_hand = hand_icon.duplicate() as TextureRect
+	skill_layer.add_child(skill_hand)
 
 	portrait = TextureRect.new()
 	var crop := AtlasTexture.new()
@@ -640,42 +710,66 @@ func _apply_scripted_state(index: int) -> void:
 	if match_controller == null or match_controller.state == null:
 		return
 	match index:
+		0,3:
+			sync_visual_visibility()
 		7:
 			# The reference already shows Rostam before the first hold lesson.
-			_add_hero(match_controller.local_player_id, ROSTAM_DEF_PATH, SlotID.Type.FRONT_MIDDLE_0)
-		11:
-			_add_hero(match_controller.local_player_id, ROSTAM_DEF_PATH, SlotID.Type.FRONT_MIDDLE_0)
+			_add_hero(match_controller.local_player_id, ROSTAM_DEF_PATH, SlotID.Type.FRONT_MIDDLE_1)
 		18:
-			_add_hero(match_controller.bot_player_id, TAHMINEH_DEF_PATH, SlotID.Type.FRONT_MIDDLE_0)
-			_force_board(_bot(), ROCK_PATH, SlotID.Type.FRONT_MIDDLE_1)
+			_add_hero(match_controller.bot_player_id, TAHMINEH_DEF_PATH, SlotID.Type.FRONT_MIDDLE_1)
+			_force_board(_bot(), ROCK_PATH, SlotID.Type.FRONT_RIGHT)
+		22:
+			_set_dealer(["", DEALER_PAPER_PATH, DEALER_ROCK_PATH, DEALER_SCISSORS_PATH])
+			_refresh_visuals()
 		25:
 			_player().energy_points = HeroEnergyControl.MAX_ENERGY
-		28:
-			var p_new: PlayerState = _player()
-			if p_new != null:
-				_replace_hand(p_new, [PAPER_PATH, ROCK_PATH, SCISSORS_PATH, COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH])
-				p_new.mana_capacity = 3
-				p_new.current_mana = 3
-				_refresh_visuals()
+		27:
+			_replace_hand(_player(), [PAPER_PATH, ROCK_PATH, COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH])
+			_refresh_visuals()
 		30:
 			match_controller.state.turn_number += 1
+			_player().mana_capacity = 3
+			_player().current_mana = 3
+			_refresh_visuals()
+		33:
+			if _player().board.move_card(_player().hero.current_slot, SlotID.Type.FRONT_LEFT):
+				_consume_mana(1)
 		38:
+			_replace_hand(_player(), [SCISSORS_PATH, ROCK_PATH, COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH])
 			match_controller.state.turn_number += 1
 			_player().mana_capacity = 4
 			_player().current_mana = 4
 			_refresh_visuals()
+		41:
+			_player().board.move_card(_player().hero.current_slot, SlotID.Type.FRONT_MIDDLE_1)
+			_refresh_visuals()
 		43:
-			# The reference's final teaching section adds cards to the board.
-			var p_final: PlayerState = _player()
-			if p_final != null:
-				_force_board(p_final, PAPER_PATH, SlotID.Type.BACK_LEFT)
-				_force_board(p_final, ROCK_PATH, SlotID.Type.FRONT_LEFT)
-				_refresh_visuals()
-		44:
-			var p_stack: PlayerState = _player()
-			if p_stack != null:
-				_force_board(p_stack, SCISSORS_PATH, SlotID.Type.BACK_MIDDLE_1)
-				_refresh_visuals()
+			var p := _player()
+			_force_board(p, PAPER_PATH, SlotID.Type.FRONT_LEFT)
+			_force_board(p, ROCK_PATH, SlotID.Type.BACK_MIDDLE_1)
+			_force_board(p, SCISSORS_PATH, SlotID.Type.FRONT_RIGHT)
+			_replace_hand(p,[PAPER_PATH,COLLECTOR_PATH,DISABLER_PATH,BUFFER_PATH])
+			_refresh_visuals()
+		45:
+			var p := _player()
+			p.board.move_card(SlotID.Type.FRONT_MIDDLE_0, SlotID.Type.FRONT_LEFT)
+			_retire(p, SlotID.Type.FRONT_MIDDLE_0)
+			p.board.move_card(SlotID.Type.BACK_MIDDLE_1, SlotID.Type.FRONT_MIDDLE_0)
+			_refresh_visuals()
+		46:
+			var p := _player()
+			p.board.move_card(p.hero.current_slot, SlotID.Type.FRONT_RIGHT)
+			_retire(p, SlotID.Type.FRONT_MIDDLE_1)
+			p.board.move_card(SlotID.Type.FRONT_MIDDLE_0, SlotID.Type.FRONT_MIDDLE_1)
+			p.board.get_card(SlotID.Type.FRONT_MIDDLE_1).turn_played = match_controller.state.turn_number
+			_refresh_visuals()
+
+
+func _retire(player: PlayerState, slot: int) -> void:
+	var card := player.board.remove_card(slot)
+	if card:
+		card.zone = CardZone.Type.DISCARD
+		player.discard_pile.append(card)
 
 
 func _add_hero(player_id: int, path: String, slot_id: int) -> void:
@@ -760,6 +854,8 @@ func _set_dealer(paths: Array[String]) -> void:
 		if old != null:
 			old.zone = CardZone.Type.DISCARD
 			dealer.discard_pile.append(old)
+		dealer.slots[slots[i]] = null
+		if paths[i].is_empty(): continue
 		var definition: CardDefinition = load(paths[i]) as CardDefinition
 		if definition == null:
 			continue

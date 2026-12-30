@@ -12,17 +12,38 @@ func run():
 	await menu._start_game("tutorial")
 	var t = c.tutorial_controller
 	var player = t._player()
+	assert(t._frames.size() == 49)
 	for i in 49:
 		if i in [11,40]: continue
-		t._go_to(i)
+		assert(t.frame_index == i)
 		await create_timer(0.35 if i in [7,18,28,38,43,44] else 0.045).timeout
 		if t._frames[i].has("focus"): assert(t.focus_a.visible, "Missing focus at frame %s" % i)
+		if t._frames[i].get("pointer",false):
+			assert(t.hand_icon.visible and t.hand_icon.size.x <= 94)
+			var tip = t.hand_icon.position + t.hand_icon.size * Vector2(0.037 if t.hand_icon.flip_h else 0.963, 0.966 if t.hand_icon.flip_v else 0.034)
+			assert(t.focus_a.get_rect().grow(2).has_point(tip), "Pointer missed frame %s" % i)
+		assert(t.second_hand.visible == (i in [6,22,23]))
+		if i in [2,28]:
+			var ids = ["normal_paper","normal_rock","normal_scissors"] if i == 2 else ["collector_paper","disabler_rock","buffer_scissors"]
+			assert(t.preview_cards.visible and t.preview_cards.get_child_count()==3)
+			for k in 3:
+				var def = load("res://data/cards/%s.tres" % ids[k])
+				assert(t.preview_cards.get_child(k).texture == def.front_texture)
+				assert(player.hand[k if i==2 else k+2].definition == def)
+		if i == 17: assert(player.board.get_card(1).definition.card_id == &"normal_scissors")
+		if i == 33: assert(player.hero.current_slot == 0 and player.current_mana == 2)
+		if i == 44: assert(player.board.get_card(0).definition.card_id == &"normal_paper")
+		if i == 47:
+			assert(player.board.get_card(0).definition.card_id == &"normal_scissors")
+			assert(player.board.get_card(2).definition.card_id == &"normal_rock")
+			assert(player.hero.current_slot == 3)
 		if i in [10,39]:
 			var view=t._active_local_hero_view()
 			view._begin_inspect_hold(Vector2.ZERO)
 			await create_timer(0.52).timeout
 			var popup=root.get_node("HeroFirstAbilityPopup")
 			assert(popup.visible and popup._buttons.size()==1 and not popup._panel.visible)
+			assert(t.skill_hand.visible)
 			popup._buttons[""].pressed.emit()
 			await process_frame
 			assert(popup._activate.visible == (i == 39))
@@ -32,7 +53,7 @@ func run():
 		if i in [16,36,38]:
 			for card in player.hand:
 				if t.can_start_drag(card):
-					var slot=2 if i==16 else 1
+					var slot=1 if i==16 else 0
 					assert(t.can_drop(card,c.game_layout.get_board_place(1,slot)))
 					var target = c.game_layout.get_board_place(1,slot)
 					c._start_card_drag(c.card_views[card.instance_id],Vector2.ZERO)
@@ -42,6 +63,9 @@ func run():
 		if i==26:
 			scene.find_child("SpecialButton",true,false)._press_special()
 			assert(t.frame_index==27)
+		if i < 48 and t.frame_index == i:
+			t.message.visible_ratio = 1
+			t._on_bubble_pressed()
 	t.active = false
 	player.meta_skills.assign(["naaz_sleep","seven_khans"])
 	c.hero_power_control._toggle_skills()
