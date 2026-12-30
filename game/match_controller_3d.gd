@@ -1192,7 +1192,8 @@ func _on_hero_active_power_requested() -> void:
 		return
 
 	if engine.activate_hero_active(local_player_id):
-		_play_hero_active_ground_feedback(local_player_id)
+		if not tutorial_enabled or tutorial_controller == null or tutorial_controller.frame_index != 40:
+			_play_hero_active_ground_feedback(local_player_id)
 		hud.refresh(state, local_player_id)
 		_refresh_board_shield_visuals(true)
 
@@ -1361,7 +1362,7 @@ const Flourish = preload("res://game/vfx/combat_flourish.gd")
 func _combat_flash(style: int, point: Vector3, anchor: Node3D = null) -> float:
 	var layer := CanvasLayer.new()
 	layer.name = "CombatFlourish"
-	layer.layer = 5
+	layer.layer = 110 if tutorial_enabled else 5
 	add_child(layer)
 	var fx := Flourish.new()
 	layer.add_child(fx)
@@ -4857,6 +4858,8 @@ func _on_card_inspect_requested(
 		card_view.card_instance,
 		card_view.is_disabled
 	)
+	if tutorial_enabled and tutorial_controller != null and card_detail_overlay.visible:
+		tutorial_controller.inspected(card_view.card_instance)
 
 
 func _start_card_drag(
@@ -5742,6 +5745,8 @@ func _finish_card_drag(
 				await _sync_local_board_visuals_only()
 			_refresh_pile_entities_for_player(local_player_id)
 			_refresh_hud_without_hidden_opponent_leak()
+			if tutorial_enabled and tutorial_controller != null:
+				tutorial_controller.notify_successful_drop(card, original_zone, to_slot_id)
 			return
 
 		_remove_pile_card_views(

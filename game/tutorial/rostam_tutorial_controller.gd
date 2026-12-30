@@ -43,7 +43,10 @@ var dim: ColorRect
 var dialogue: Panel
 var portrait: TextureRect
 var message: Label
+const ACTIONS := [10,11,16,26,29,32,36,38,39,40,44]
 var bubble_click: Button
+var _casting := false
+var _attack: Button
 var focus_a: Panel
 var focus_b: Panel
 var hand_icon: TextureRect
@@ -100,7 +103,8 @@ func can_start_drag(card: CardInstance) -> bool:
 		return true
 	if card == null or card.definition == null:
 		return false
-	# Optional actual gameplay on exactly the original action screenshots.
+	if frame_index == 32: return card == _player().hero
+	if frame_index == 44: return card == _player().board.get_card(SlotID.Type.FRONT_MIDDLE_0)
 	if frame_index == 16:
 		return card.definition.card_id == &"normal_scissors" and card.zone == CardZone.Type.HAND
 	if frame_index == 36:
@@ -117,6 +121,7 @@ func can_drop(card: CardInstance, place: CardPlace3D) -> bool:
 		return false
 	if place.kind != CardPlace3D.Kind.PLAYER_BOARD or place.owner_id != match_controller.local_player_id:
 		return false
+	if frame_index in [32,44]: return can_start_drag(card) and place.logical_id == SlotID.Type.FRONT_LEFT
 	if frame_index == 16:
 		return can_start_drag(card) and place.logical_id == SlotID.Type.FRONT_MIDDLE_0
 	if frame_index == 36 or frame_index == 38:
@@ -144,7 +149,7 @@ func notify_drag_started(_card: CardInstance) -> void:
 func notify_successful_drop(card: CardInstance, _original_zone: CardZone.Type, _slot_id: int) -> void:
 	if not active or card == null:
 		return
-	if frame_index in [16, 36, 38]:
+	if frame_index in [16,32,36,38,44]:
 		_go_to(frame_index + 1)
 
 
@@ -228,6 +233,7 @@ func _go_to(new_index: int) -> void:
 		return
 	_changing_frame = true
 	frame_index = new_index
+	bubble_click.visible = frame_index not in ACTIONS
 	_apply_scripted_state(new_index)
 	_show_frame(_frames[new_index])
 	print("[RostamStoryboard] FRAME %02d/%02d | upload %02d" % [
@@ -352,6 +358,7 @@ func _focus_rect_for(key: String) -> Rect2:
 		"hero_hold_card","hero_slot","hero_power": return _card_rect(hero)
 		"enemy":
 			if _bot().hero: return _card_rect(match_controller.card_views.get(_bot().hero.instance_id))
+		"switch": return _slot(local,SlotID.Type.FRONT_MIDDLE_0)
 		"bottom": return _slot(local,SlotID.Type.FRONT_LEFT)
 		"dealer_middle": return _slot(0,1).merge(_slot(0,2))
 		"board","middle","dealer","player_rows":
@@ -465,9 +472,9 @@ func _place_pointer(rect: Rect2, viewport_size: Vector2, icon: TextureRect, pref
 
 func _draw_focus(key: String, size: Vector2, show_pointer: bool) -> void:
 	var rect := _focus_rect_for(key).intersection(Rect2(Vector2.ZERO,size))
-	if frame_index == 26 and not rect.has_area() and not message.text.begins_with("دکمهٔ حمله"):
-		# A narrow viewport can put the world button outside the camera.
-		message.text = "دکمهٔ حمله خارج از صفحه‌ست. برای اجرای حمله روی همین پیام بزن."
+	_attack.visible = frame_index == 26 and not rect.has_area()
+	if _attack.visible:
+		_attack.position = Vector2(40,size.y-150)
 	if frame_index not in [3,4,5,6] and rect.has_area() and dialogue.get_rect().intersects(rect) and rect.size.x < size.x * 0.65:
 		var old_x := dialogue.position.x
 		dialogue.position.x = 24 if rect.get_center().x > size.x*0.5 else size.x-dialogue.size.x-24
@@ -515,8 +522,8 @@ func _draw_focus(key: String, size: Vector2, show_pointer: bool) -> void:
 					# Point within the exposed strip of an overlapping hand card.
 					rect.size.x = minf(rect.size.x,size.y*0.085)
 		_place_pointer(rect, size, hand_icon, preferred)
-	if frame_index == 32 or frame_index == 47:
-		var extra := _slot(match_controller.local_player_id,SlotID.Type.FRONT_LEFT if frame_index == 32 else SlotID.Type.FRONT_MIDDLE_1)
+	if frame_index in [32,44,47]:
+		var extra := _slot(match_controller.local_player_id,SlotID.Type.FRONT_LEFT if frame_index in [32,44] else SlotID.Type.FRONT_MIDDLE_1)
 		focus_b.visible = extra.has_area()
 		focus_b.position = extra.position
 		focus_b.size = extra.size
@@ -630,7 +637,7 @@ func _build_ui() -> void:
 
 	dialogue = Panel.new()
 	dialogue.name = "RostamDialogue"
-	dialogue.mouse_filter = Control.MOUSE_FILTER_STOP
+	dialogue.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var white_box := StyleBoxFlat.new()
 	white_box.bg_color = Color(1.0, 0.997, 0.99, 1)
 	white_box.border_color = Color(0.58, 0.49, 0.76, 1.0)
@@ -655,7 +662,7 @@ func _build_ui() -> void:
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue.add_child(message)
 
-	# Click the live-text white speech bubble to advance.
+	# Catch taps anywhere only during narration.
 	bubble_click = Button.new()
 	bubble_click.flat = true
 	bubble_click.focus_mode = Control.FOCUS_NONE
@@ -665,20 +672,39 @@ func _build_ui() -> void:
 	bubble_click.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
 	bubble_click.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
 	bubble_click.pressed.connect(_on_bubble_pressed)
-	dialogue.add_child(bubble_click)
+	overlay.add_child(bubble_click)
+	_attack = Button.new()
+	_attack.text = "حملهٔ ویژه"
+	_attack.size = Vector2(260,100)
+	_attack.pressed.connect(match_controller._on_special_attack_requested)
+	overlay.add_child(_attack)
 
 
 func _on_bubble_pressed() -> void:
-	if message.visible_ratio < 1:
-		_speech.kill()
-		_speak(1)
-		message.visible_ratio = 1
-		return
-	if frame_index == 26 and not focus_a.visible:
-		match_controller._on_special_attack_requested()
-		return
-	if frame_index not in [10,11,16,26,36,38,39,40]:
+	if active and not _casting and frame_index not in ACTIONS:
 		_go_to(frame_index + 1)
+
+
+func inspected(card: CardInstance) -> void:
+	if active and frame_index == 29 and card in _player().hand and card.definition.resource_path in [COLLECTOR_PATH,DISABLER_PATH,BUFFER_PATH]:
+		match_controller.card_detail_overlay.closed.connect(_inspection_closed, CONNECT_ONE_SHOT)
+
+
+func _inspection_closed() -> void:
+	if active and frame_index == 29:
+		_go_to(30)
+
+
+func _show_cast(player: PlayerState) -> void:
+	_casting = true
+	# The deferred board rebuild replaces every card view. Bind to the new hero.
+	await get_tree().process_frame
+	if not active:
+		_casting = false
+		return
+	await match_controller._play_hero_active_ground_feedback(player.player_id)
+	_casting = false
+
 
 func notify_hero_ability_opened(card: CardInstance) -> void:
 	if not active or card == null or match_controller == null:
@@ -731,9 +757,7 @@ func _apply_scripted_state(index: int) -> void:
 			_player().mana_capacity = 3
 			_player().current_mana = 3
 			_refresh_visuals()
-		33:
-			if _player().board.move_card(_player().hero.current_slot, SlotID.Type.FRONT_LEFT):
-				_consume_mana(1)
+
 		38:
 			_replace_hand(_player(), [SCISSORS_PATH, ROCK_PATH, COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH])
 			match_controller.state.turn_number += 1
@@ -743,18 +767,20 @@ func _apply_scripted_state(index: int) -> void:
 		41:
 			_player().board.move_card(_player().hero.current_slot, SlotID.Type.FRONT_MIDDLE_1)
 			_refresh_visuals()
+			_show_cast(_player())
+		42:
+			var enemy := _bot()
+			enemy.current_mana = 2
+			if match_controller.engine.activate_hero_active(enemy.player_id):
+				match_controller._refresh_board_shield_visuals(true)
+				_show_cast(enemy)
 		43:
 			var p := _player()
+			p.current_mana = 2
 			_force_board(p, PAPER_PATH, SlotID.Type.FRONT_LEFT)
 			_force_board(p, ROCK_PATH, SlotID.Type.BACK_MIDDLE_1)
 			_force_board(p, SCISSORS_PATH, SlotID.Type.FRONT_RIGHT)
 			_replace_hand(p,[PAPER_PATH,COLLECTOR_PATH,DISABLER_PATH,BUFFER_PATH])
-			_refresh_visuals()
-		45:
-			var p := _player()
-			p.board.move_card(SlotID.Type.FRONT_MIDDLE_0, SlotID.Type.FRONT_LEFT)
-			_retire(p, SlotID.Type.FRONT_MIDDLE_0)
-			p.board.move_card(SlotID.Type.BACK_MIDDLE_1, SlotID.Type.FRONT_MIDDLE_0)
 			_refresh_visuals()
 		46:
 			var p := _player()

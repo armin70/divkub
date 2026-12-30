@@ -37,6 +37,9 @@ func run():
 			assert(player.board.get_card(0).definition.card_id == &"normal_scissors")
 			assert(player.board.get_card(2).definition.card_id == &"normal_rock")
 			assert(player.hero.current_slot == 3)
+		if i in t.ACTIONS:
+			t._on_bubble_pressed()
+			assert(t.frame_index == i and not t.bubble_click.visible)
 		if i in [10,39]:
 			var view=t._active_local_hero_view()
 			view._begin_inspect_hold(Vector2.ZERO)
@@ -50,8 +53,21 @@ func run():
 			if i==10: popup.hide_popup()
 			else: popup._on_activate()
 			assert(t.frame_index==i+2)
-		if i in [16,36,38]:
-			for card in player.hand:
+		if i == 29:
+			c._on_card_inspect_requested(c.card_views[player.hand[2].instance_id])
+			assert(c.card_detail_overlay.visible and t.frame_index==29)
+			c.card_detail_overlay.hide_overlay()
+			assert(t.frame_index==30)
+		if i in [41,42]:
+			assert(t._casting)
+			await create_timer(0.2).timeout
+			var layer = c.get_node("CombatFlourish")
+			assert(layer.layer > t.layer and layer.get_child(0).kind == i-41)
+			assert(is_instance_valid(layer.get_child(0).follow))
+			if i==42: assert(t._bot().hero.shield_count > 0)
+			await create_timer(1.1).timeout
+		if i in [16,32,36,38,44]:
+			for card in player.hand + player.board.get_occupied_cards():
 				if t.can_start_drag(card):
 					var slot=1 if i==16 else 0
 					assert(t.can_drop(card,c.game_layout.get_board_place(1,slot)))
@@ -64,8 +80,7 @@ func run():
 			scene.find_child("SpecialButton",true,false)._press_special()
 			assert(t.frame_index==27)
 		if i < 48 and t.frame_index == i:
-			t.message.visible_ratio = 1
-			t._on_bubble_pressed()
+			t.bubble_click.pressed.emit()
 	t.active = false
 	player.meta_skills.assign(["naaz_sleep","seven_khans"])
 	c.hero_power_control._toggle_skills()
