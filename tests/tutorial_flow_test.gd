@@ -77,10 +77,24 @@ func run():
 					break
 			assert(t.frame_index==i+1)
 		if i==26:
+			var hp = t._bot().hero.hero_health
 			scene.find_child("SpecialButton",true,false)._press_special()
-			assert(t.frame_index==27)
+			assert(t.frame_index==26 and not t.visible and c.has_node("BullStrike"))
+			assert(player.energy_points == 0 and t._bot().hero.hero_health == hp-1)
+			await create_timer(1.6).timeout
+			assert(t.frame_index==27 and t.visible)
+			assert(c.card_views[t._bot().hero.instance_id].hero_hp_label.text == str(hp-1))
 		if i < 48 and t.frame_index == i:
+			var turn = c.state.turn_number
 			t.bubble_click.pressed.emit()
+			if i in [23,37,42]:
+				var clash = c._find_existing_main_clash_node()
+				var seen = false
+				while t._casting:
+					if clash and clash.visible: seen = true
+					await process_frame
+				assert(c.state.turn_number == turn+1 and t.visible)
+				if i != 37: assert(seen, "Missing hero clash")
 	t.active = false
 	player.meta_skills.assign(["naaz_sleep","seven_khans"])
 	c.hero_power_control._toggle_skills()

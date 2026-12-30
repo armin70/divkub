@@ -175,11 +175,16 @@ func wait_before_combat() -> void:
 
 
 func prepare_next_dealer_before_finish_combat() -> void:
-	return
+	# DealerMover draws from the end. Keep random dealer abilities out of the lesson.
+	for path in [DEALER_SCISSORS_PATH, DEALER_ROCK_PATH, DEALER_PAPER_PATH, DEALER_ROCK_PATH]:
+		var card: CardInstance = match_controller.engine.card_factory.create_card(load(path), 0)
+		card.zone = CardZone.Type.DRAW
+		match_controller.state.dealer.draw_pile.append(card)
 
 
 func prepare_new_turn_state() -> void:
-	return
+	if frame_index == 23:
+		_replace_hand(_player(), [PAPER_PATH,ROCK_PATH])
 
 
 func notify_combat_finished() -> void:
@@ -682,7 +687,38 @@ func _build_ui() -> void:
 
 func _on_bubble_pressed() -> void:
 	if active and not _casting and frame_index not in ACTIONS:
-		_go_to(frame_index + 1)
+		if frame_index in [23,37,42]:
+			await _play_round()
+		else:
+			_go_to(frame_index + 1)
+
+
+func _play_round() -> void:
+	var engine: MatchEngine = match_controller.engine
+	if match_controller.interaction_locked or match_controller.state.phase != MatchPhase.Type.MAIN:
+		return
+	_casting = true
+	hide()
+	engine.set_player_ready(match_controller.local_player_id)
+	engine.set_player_ready(match_controller.bot_player_id)
+	match_controller.pending_local_cards.clear()
+	await match_controller._start_animated_combat()
+	if not active or match_controller.state.is_game_over(): return
+	_casting = false
+	show()
+	_go_to(frame_index + 1)
+
+
+func play_special() -> void:
+	_casting = true
+	hide()
+	match_controller.interaction_locked = true
+	await match_controller._play_special_attack_feedback(match_controller.local_player_id)
+	match_controller.interaction_locked = false
+	_casting = false
+	if active:
+		show()
+		_go_to(27)
 
 
 func inspected(card: CardInstance) -> void:
@@ -697,6 +733,7 @@ func _inspection_closed() -> void:
 
 func _show_cast(player: PlayerState) -> void:
 	_casting = true
+	hide()
 	# The deferred board rebuild replaces every card view. Bind to the new hero.
 	await get_tree().process_frame
 	if not active:
@@ -704,6 +741,7 @@ func _show_cast(player: PlayerState) -> void:
 		return
 	await match_controller._play_hero_active_ground_feedback(player.player_id)
 	_casting = false
+	if active: show()
 
 
 func notify_hero_ability_opened(card: CardInstance) -> void:
@@ -753,14 +791,12 @@ func _apply_scripted_state(index: int) -> void:
 			_replace_hand(_player(), [PAPER_PATH, ROCK_PATH, COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH])
 			_refresh_visuals()
 		30:
-			match_controller.state.turn_number += 1
 			_player().mana_capacity = 3
 			_player().current_mana = 3
 			_refresh_visuals()
 
 		38:
 			_replace_hand(_player(), [SCISSORS_PATH, ROCK_PATH, COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH])
-			match_controller.state.turn_number += 1
 			_player().mana_capacity = 4
 			_player().current_mana = 4
 			_refresh_visuals()

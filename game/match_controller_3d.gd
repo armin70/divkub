@@ -1238,9 +1238,10 @@ func _on_special_attack_requested() -> void:
 	if not engine.use_special_attack(local_player_id):
 		return
 
-	_play_special_attack_feedback(local_player_id)
 	if tutorial_enabled and tutorial_controller != null:
-		tutorial_controller._go_to(27)
+		await tutorial_controller.play_special()
+	else:
+		_play_special_attack_feedback(local_player_id)
 	_refresh_board_shield_visuals(true)
 	hud.refresh(state, local_player_id)
 
@@ -1275,54 +1276,25 @@ func _play_special_attack_feedback(attacker_player_id: int) -> void:
 	if hero_view == null or not is_instance_valid(hero_view):
 		return
 
-	var effect_root := Node3D.new()
-	effect_root.name = "SpecialAttackFeedback"
-	runtime_cards.add_child(effect_root)
-	effect_root.global_position = hero_view.global_position + Vector3(0.0, 0.18, 0.0)
-
-	var pulse := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = HERO_ACTIVE_FEEDBACK_RADIUS * 1.25
-	mesh.bottom_radius = HERO_ACTIVE_FEEDBACK_RADIUS * 1.25
-	mesh.height = 0.018
-	pulse.mesh = mesh
-	pulse.scale = Vector3(0.2, 1.0, 0.2)
-	pulse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	pulse.transparency = 0.05
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0, 0.22, 0.10, 1.0)
-	pulse.material_override = material
-	effect_root.add_child(pulse)
-
-	var label := Label3D.new()
-	label.position = Vector3(0.0, HERO_ACTIVE_FEEDBACK_RISE, 0.0)
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.font_size = 38
-	label.outline_size = 9
-	label.text = (
-		"SPECIAL ATTACK!"
-		if attacker_player_id == local_player_id
-		else "OPPONENT SPECIAL!"
-	)
-	effect_root.add_child(label)
-
-	var tween := create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(
-		pulse, "scale", Vector3(1.8, 1.0, 1.8), 0.70
-	).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(pulse, "transparency", 1.0, 0.70)
-	tween.tween_property(
-		label,
-		"position",
-		Vector3(0.0, HERO_ACTIVE_FEEDBACK_RISE + 0.24, 0.0),
-		0.70
-	)
-	await tween.finished
-	if is_instance_valid(effect_root):
-		effect_root.queue_free()
+	var button := get_parent().find_child("SpecialButton",true,false) as Node3D
+	var icon := button.get_node_or_null("active") as Sprite3D if button else null
+	var size := get_viewport().get_visible_rect().size
+	var origin := size * Vector2(0.15,0.85)
+	if attacker_player_id != local_player_id:
+		origin = size * Vector2(0.15,0.15)
+	elif icon:
+		origin = camera_3d.unproject_position(icon.global_position)
+	var layer := CanvasLayer.new()
+	layer.name = "BullStrike"
+	layer.layer = 110 if tutorial_enabled else 6
+	add_child(layer)
+	var strike := preload("res://game/vfx/bull_strike.gd").new()
+	layer.add_child(strike)
+	strike.launch(origin,camera_3d.unproject_position(hero_view.global_position),icon.texture if icon else null)
+	await strike.impact
+	_refresh_public_special_target_status(attacker_player_id)
+	await strike.finished
+	layer.queue_free()
 
 
 func _try_bot_hero_active() -> void:
