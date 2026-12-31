@@ -34,11 +34,14 @@ var _last_tick: int = -1
 func is_test_mode() -> bool:
 	return META_TEST_CONFIG.enabled()
 
+func windows_practice() -> bool:
+	return OS.has_feature("windows") and OS.has_feature("template")
+
 func are_offline_test_rewards_enabled() -> bool:
-	return META_TEST_CONFIG.enabled() and META_TEST_CONFIG.OFFLINE_REWARDS
+	return (windows_practice() or META_TEST_CONFIG.enabled()) and META_TEST_CONFIG.OFFLINE_REWARDS
 
 func is_debug_panel_enabled() -> bool:
-	return META_TEST_CONFIG.enabled() and META_TEST_CONFIG.DEBUG_PANEL
+	return (windows_practice() or META_TEST_CONFIG.enabled()) and META_TEST_CONFIG.DEBUG_PANEL
 
 func _save_path() -> String:
 	return TEST_SAVE_PATH if is_test_mode() else SAVE_PATH
@@ -66,6 +69,7 @@ func _new_profile() -> Dictionary:
 		"energy_epoch": int(Time.get_unix_time_from_system()),
 		"gold": 0,
 		"champion_xp": hero_xp,
+		"practice_xp": {},
 		"champion_loadouts": {"rostam": [], "tahmineh": [], "afrasiab": []},
 		"active_champion": "rostam",
 		"spent_match_ids": [],
@@ -103,6 +107,8 @@ func _load() -> void:
 	var old_xp: Dictionary = stored.get("champion_xp", {}) as Dictionary
 	for hero_key: String in HERO_KEYS:
 		_profile["champion_xp"][hero_key] = maxi(0, int(old_xp.get(hero_key, 0)))
+		if windows_practice() and stored.get("practice_xp") is Dictionary:
+			_profile["practice_xp"][hero_key] = int(stored["practice_xp"].get(hero_key,0))
 	var stored_loadouts: Dictionary = stored.get("champion_loadouts", {}) as Dictionary
 	for hero_key: String in HERO_KEYS:
 		var raw: Array = stored_loadouts.get(hero_key, []) as Array
@@ -234,6 +240,10 @@ func get_active_champion() -> String:
 	return String(_profile["active_champion"])
 
 func get_champion_total_xp(hero_key: String) -> int:
+	var bonus := int(_profile["practice_xp"].get(hero_key,0)) if windows_practice() else 0
+	return maxi(0, _account_xp(hero_key) + bonus)
+
+func _account_xp(hero_key: String) -> int:
 	return int((_profile["champion_xp"] as Dictionary).get(hero_key, 0))
 
 func xp_required_for_level(level: int) -> int:
@@ -241,7 +251,10 @@ func xp_required_for_level(level: int) -> int:
 	return 100 + (level - 1) * 25
 
 func get_champion_progress(hero_key: String) -> Dictionary:
-	var remaining: int = get_champion_total_xp(hero_key)
+	return _progress(get_champion_total_xp(hero_key))
+
+func _progress(total: int) -> Dictionary:
+	var remaining := total
 	var level: int = 1
 	while level < MAX_CHAMPION_LEVEL:
 		var requirement: int = xp_required_for_level(level)
@@ -250,19 +263,20 @@ func get_champion_progress(hero_key: String) -> Dictionary:
 		remaining -= requirement
 		level += 1
 	var needed: int = 0 if level == MAX_CHAMPION_LEVEL else xp_required_for_level(level)
-	return {"level": level, "current_xp": 0 if needed == 0 else remaining, "required_xp": needed, "total_xp": get_champion_total_xp(hero_key)}
+	return {"level": level, "current_xp": 0 if needed == 0 else remaining, "required_xp": needed, "total_xp": total}
 
 # Skill loadouts are stored per Champion in the same account profile as XP.
 # Newly locked skills and over-capacity builds are never applied to matches.
 func get_notch_capacity(hero_key: String) -> int:
 	return CHAMPION_SKILLS.capacity(int(get_champion_progress(hero_key)["level"]))
 
-func get_champion_loadout(hero_key: String) -> Array[String]:
+func get_champion_loadout(hero_key: String, online := false) -> Array[String]:
 	var result: Array[String] = []
 	if not HERO_KEYS.has(hero_key):
 		return result
 	var selected: Array = (_profile["champion_loadouts"] as Dictionary).get(hero_key, []) as Array
-	var level: int = int(get_champion_progress(hero_key)["level"])
+	var progress := _progress(_account_xp(hero_key)) if online else get_champion_progress(hero_key)
+	var level := int(progress["level"])
 	for id_variant: Variant in selected:
 		var id: String = String(id_variant)
 		if CHAMPION_SKILLS.get_skill(hero_key, id).is_empty():
@@ -272,7 +286,7 @@ func get_champion_loadout(hero_key: String) -> Array[String]:
 		if result.size() >= MAX_EQUIPPED_SKILLS:
 			break
 	# When XP is reduced by the test lab, drop over-budget skills in order.
-	while CHAMPION_SKILLS.notch_cost(hero_key, result) > get_notch_capacity(hero_key) and not result.is_empty():
+	while CHAMPION_SKILLS.notch_cost(hero_key, result) > CHAMPION_SKILLS.capacity(level) and not result.is_empty():
 		result.pop_back()
 	return result
 
@@ -367,9 +381,12 @@ func record_offline_test_result(won: bool, hero_key: String, draw: bool = false)
 	var xp_reward: int = WIN_CHAMPION_XP if won else LOSS_CHAMPION_XP
 	if not HERO_KEYS.has(hero_key):
 		xp_reward = 0  # Rush mode has no Hero.
+	if windows_practice():
+		if xp_reward == 0: return {"awarded": false}
+		gold_reward = 0
 	_profile["gold"] = get_gold() + gold_reward
 	if xp_reward > 0:
-		var xp_table: Dictionary = _profile["champion_xp"] as Dictionary
+		var xp_table: Dictionary = _profile["practice_xp" if windows_practice() else "champion_xp"] as Dictionary
 		xp_table[hero_key] = int(xp_table.get(hero_key, 0)) + xp_reward
 	var counter: String = "offline_wins" if won else "offline_losses"
 	_profile[counter] = int(_profile.get(counter, 0)) + 1
@@ -393,24 +410,24 @@ func total_xp_for_champion_level(level: int) -> int:
 func debug_adjust_champion_xp(hero_key: String, delta: int) -> bool:
 	if not is_debug_panel_enabled() or not HERO_KEYS.has(hero_key):
 		return false
-	var table: Dictionary = _profile["champion_xp"] as Dictionary
-	var old: int = int(table.get(hero_key, 0))
-	table[hero_key] = clampi(old + delta, 0, total_xp_for_champion_level(MAX_CHAMPION_LEVEL))
-	_save()
-	changed.emit()
-	return true
+	return _set_local_xp(hero_key, clampi(get_champion_total_xp(hero_key)+delta,0,total_xp_for_champion_level(MAX_CHAMPION_LEVEL)))
 
 func debug_set_champion_level(hero_key: String, level: int) -> bool:
 	if not is_debug_panel_enabled() or not HERO_KEYS.has(hero_key):
 		return false
-	var table: Dictionary = _profile["champion_xp"] as Dictionary
-	table[hero_key] = total_xp_for_champion_level(level)
+	return _set_local_xp(hero_key,total_xp_for_champion_level(level))
+
+func _set_local_xp(hero_key: String, amount: int) -> bool:
+	if windows_practice():
+		_profile["practice_xp"][hero_key] = amount - _account_xp(hero_key)
+	else:
+		_profile["champion_xp"][hero_key] = amount
 	_save()
 	changed.emit()
 	return true
 
 func debug_adjust_gold(delta: int) -> bool:
-	if not is_debug_panel_enabled():
+	if not is_test_mode() or not is_debug_panel_enabled():
 		return false
 	_profile["gold"] = clampi(get_gold() + delta, 0, 1000000000)
 	_save()
@@ -418,7 +435,7 @@ func debug_adjust_gold(delta: int) -> bool:
 	return true
 
 func debug_set_energy(amount: int) -> bool:
-	if not is_debug_panel_enabled():
+	if not is_test_mode() or not is_debug_panel_enabled():
 		return false
 	_profile["energy"] = clampi(amount, 0, ENERGY_MAX)
 	_profile["energy_epoch"] = int(Time.get_unix_time_from_system())
@@ -427,7 +444,7 @@ func debug_set_energy(amount: int) -> bool:
 	return true
 
 func debug_reset_test_profile() -> bool:
-	if not is_debug_panel_enabled():
+	if not is_test_mode() or not is_debug_panel_enabled():
 		return false
 	_profile = _new_profile()
 	_save()

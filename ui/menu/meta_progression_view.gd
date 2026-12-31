@@ -822,7 +822,7 @@ func _show_error(text: String) -> void:
 	popup.popup_centered(Vector2i(740, 220))
 
 func _on_gold_plus() -> void:
-	if RPSMeta.is_debug_panel_enabled():
+	if RPSMeta.is_test_mode() and RPSMeta.is_debug_panel_enabled():
 		_open_debug()
 	else:
 		_show_economy()

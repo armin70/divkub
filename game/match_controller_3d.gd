@@ -770,7 +770,7 @@ func _try_choose_hero_ground_slot(screen_position: Vector2) -> bool:
 		var key := _online_hero_name(hero_setup_definition)
 		var setup := {"hero_kind": key, "hero_slot": _online_slot_name(hero_setup_slot_id)}
 		if online_session.server_protocol >= 7:
-			setup["skills"] = [] if RPSMeta.is_test_mode() else RPSMeta.get_champion_loadout(key)
+			setup["skills"] = [] if RPSMeta.is_test_mode() else RPSMeta.get_champion_loadout(key, true)
 		online_session.submit_match_setup("hero", setup)
 		print("ONLINE SETUP | local Hero submitted")
 
@@ -9412,6 +9412,7 @@ func _finish_game() -> void:
 		)
 		if bool(offline_reward.get("awarded", false)):
 			var test_reward_text: String = "[AI TEST] +%d Gold" % int(offline_reward.get("gold", 0))
+			if RPSMeta.windows_practice(): test_reward_text = "[AI]"
 			if int(offline_reward.get("champion_xp", 0)) > 0:
 				test_reward_text += " | +%d XP (%s)" % [
 					int(offline_reward.get("champion_xp", 0)), offline_hero_key.capitalize()

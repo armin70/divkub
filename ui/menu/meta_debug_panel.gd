@@ -25,7 +25,7 @@ func _refresh() -> void:
 	panel.add_theme_stylebox_override("panel", MenuArt.style(Color("211c30"), Color("5ad9cf"), 20))
 	MenuArt.place(panel, self, Rect2(260, 125, 1650, 920))
 	MenuArt.label(self, "آزمایشگاه متا — فقط برای توسعه", Rect2(380, 145, 1340, 88), 59, Color("efce85"))
-	MenuArt.label(self, "تمام تغییرات فوراً در ذخیره تست اعمال می‌شوند؛ ذخیره عادی بازی دست‌نخورده می‌ماند.", Rect2(370, 230, 1400, 54), 29, Color("b2f1e6"))
+	MenuArt.label(self, "تغییر سطح و تجربه فقط روی همین دستگاه اعمال می‌شود و در نبرد آنلاین اثری ندارد." if RPSMeta.windows_practice() else "تمام تغییرات فوراً در ذخیره تست اعمال می‌شوند؛ ذخیره عادی بازی دست‌نخورده می‌ماند.", Rect2(370, 230, 1400, 54), 29, Color("b2f1e6"))
 	MenuArt.text_button(self, "× بستن", Rect2(1640, 155, 210, 66), _close)
 
 	var active_hero: String = RPSMeta.get_active_champion()
@@ -47,6 +47,7 @@ func _refresh() -> void:
 		var level: int = [1, 5, 10, 20][i]
 		MenuArt.text_button(self, "Level %d" % level, Rect2(775 + i * 264, 595, 238, 64), _set_level.bind(level))
 
+	if RPSMeta.windows_practice(): return
 	MenuArt.label(self, "طلا: %d" % RPSMeta.get_gold(), Rect2(350, 685, 680, 64), 40, Color("ffd66a"))
 	MenuArt.label(self, "انرژی: %d / %d" % [RPSMeta.get_energy(), RPSMeta.ENERGY_MAX], Rect2(1070, 685, 720, 64), 40, Color("64e0d5"))
 	MenuArt.text_button(self, "+100 Gold", Rect2(355, 761, 300, 63), _add_gold.bind(100))
