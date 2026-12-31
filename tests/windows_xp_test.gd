@@ -31,6 +31,14 @@ func run():
 		key.pressed = true
 		key.keycode = KEY_F9
 		root.push_input(key)
+		assert(not root.has_node("MetaDebugPanel"))
+		var plus = view.get_node("GoldPlus")
+		for down in [true,false]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = down
+			click.position = plus.get_global_rect().get_center()
+			root.push_input(click,true)
 		var panel = root.get_node("MetaDebugPanel/XPControls")
 		assert(panel.is_visible_in_tree() and panel.can_process())
 		var found := false

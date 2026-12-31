@@ -130,7 +130,16 @@ func _build_toolbar() -> void:
 		b.flat = true
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		MenuArt.place(b,root_control,Rect2(x,15,55,88))
-		b.pressed.connect(select_page.bind("rewards" if x == 880 else "shop"))
+		if x == 880:
+			b.pressed.connect(_toolbar_gold_plus)
+		else:
+			b.pressed.connect(select_page.bind("shop"))
+
+func _toolbar_gold_plus() -> void:
+	if is_instance_valid(meta_screen) and RPSMeta.is_debug_panel_enabled():
+		meta_screen._on_gold_plus()
+	else:
+		select_page("rewards")
 
 func select_page(id: String) -> void:
 	if transitioning: return

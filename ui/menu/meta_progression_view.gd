@@ -185,9 +185,8 @@ func _top_bar() -> void:
 	_countdown = _label("", Rect2(1082, 17, 382, 55), 24, CYAN)
 	_last_clock_second = -1
 	_click_region(Rect2(690, 8, 60, 82), _show_economy, "ذخیره طلا و انرژی")
-	if RPSMeta.is_debug_panel_enabled():
-		MenuArt.text_button(self, "XP  F9", Rect2(953,16,127,61), _open_debug)
-	_click_region(Rect2(889, 8, 63, 84), _on_gold_plus, "بخش تست متا (فقط در حالت توسعه)")
+	var tip := "تغییر تجربه و سطح قهرمان" if RPSMeta.is_debug_panel_enabled() else "ذخیره طلا و انرژی"
+	_click_region(Rect2(889, 8, 63, 84), _on_gold_plus, tip).name = "GoldPlus"
 
 func _sub_asset(number: int) -> String:
 	return "main pages/btn/Btn Main" + ("" if number < 0 else "-" + str(number)) + ".png"
@@ -553,13 +552,6 @@ func _meta_dialog_open() -> bool:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or _meta_dialog_open() or get_parent().has_node("MetaDebugPanel"):
 		return
-	if event is InputEventKey:
-		var key_event: InputEventKey = event as InputEventKey
-		if key_event.pressed and not key_event.echo and key_event.keycode == KEY_F9:
-			if RPSMeta.is_debug_panel_enabled():
-				_open_debug()
-				get_viewport().set_input_as_handled()
-		return
 	if _page != "skills":
 		return
 	var point: Vector2 = Vector2.ZERO
@@ -823,7 +815,7 @@ func _show_error(text: String) -> void:
 	popup.popup_centered(Vector2i(740, 220))
 
 func _on_gold_plus() -> void:
-	if RPSMeta.is_test_mode() and RPSMeta.is_debug_panel_enabled():
+	if RPSMeta.is_debug_panel_enabled():
 		_open_debug()
 	else:
 		_show_economy()
