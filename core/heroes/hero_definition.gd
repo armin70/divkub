@@ -32,3 +32,9 @@ func kind_name() -> String:
 		HeroKind.AFRASIAB:
 			return "Afrasiab"
 	return "Hero"
+
+
+static func portrait_path(key: String) -> String:
+	if key == "tahmineh":
+		return "res://assets/hero_cards/tahmineh_veiled.png"
+	return "res://assets/menu/champions/portrait_%s_default.png" % key

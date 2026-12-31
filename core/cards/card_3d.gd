@@ -75,7 +75,7 @@ const DISABLED_EFFECT_PULSE_SCALE := Vector3(1.06, 1.0, 1.06)
 
 var keep_selected: bool = false
 var displayed_shield_count: int = 0
-var shield_badge_base_scale: Vector3 = Vector3.ONE
+
 var card_material: StandardMaterial3D
 var card_status_label: Label3D
 var displayed_card_status: String = ""
@@ -91,7 +91,7 @@ var _inspect_press_serial: int = 0
 
 
 func _ready() -> void:
-	shield_badge_base_scale = shield_badge.scale
+	ShieldVisual.setup(shield_badge, shield_count_label)
 	shield_badge.visible = false
 
 	collision_layer = 1
@@ -380,6 +380,8 @@ func setup(
 
 func set_face_up(value: bool) -> void:
 	is_face_up = value
+	if shield_badge:
+		shield_badge.visible = value and displayed_shield_count > 0
 
 	if not value:
 		_cancel_inspect_hold()
@@ -463,6 +465,37 @@ func _refresh_gesture_override_label() -> void:
 	card_name.visible = true
 
 
+
+# Animate only the artwork so hit testing, drag and hand layout always use
+# the same authoritative transform, including on touch devices.
+var _deal_motion: Tween
+var _art_home: Transform3D
+
+func stop_deal() -> void:
+	if _deal_motion and _deal_motion.is_valid():
+		_deal_motion.kill()
+		card_art.transform = _art_home
+
+func spin_hand(entering: bool, delay: float, duration := 0.33) -> void:
+	stop_deal()
+	_art_home = card_art.transform
+	_deal_motion = create_tween()
+	var direction := 1.0 if is_face_up else -1.0
+	var pose := func(t: float):
+		var spin := -direction*t*(1.45 if entering else 0.82)
+		var basis_at := Basis(Vector3.UP,spin)*_art_home.basis
+		var offset := Vector3(direction*t*1.65,0.52*sin(PI*t),direction*t*0.75)
+		card_art.transform = Transform3D(basis_at.scaled(Vector3.ONE*(1.0-0.68*t)),_art_home.origin+offset)
+	pose.call(1.0 if entering else 0.0)
+	_deal_motion.tween_method(pose,1.0 if entering else 0.0,0.0 if entering else 1.0,duration).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if entering else Tween.EASE_IN)
+
+func spin_play(duration: float) -> void:
+	stop_deal()
+	_art_home = card_art.transform
+	_deal_motion = create_tween()
+	var pose := func(t: float):
+		card_art.transform = Transform3D(Basis(Vector3.UP,0.48*sin(t*PI))*_art_home.basis,_art_home.origin)
+	_deal_motion.tween_method(pose,0.0,1.0,maxf(duration,0.1))
 
 func move_home(
 	new_home_transform: Transform3D
@@ -735,48 +768,12 @@ func set_disabled(
 	return 0.0
 
 
-func set_shield_count(
-	new_count: int,
-	animate_change: bool = true
-) -> void:
-	new_count = maxi(new_count, 0)
+const ShieldVisual = preload("res://game/vfx/shield_badge.gd")
 
-	var previous_count: int = displayed_shield_count
-	displayed_shield_count = new_count
-
-	shield_badge.visible = new_count > 0
-
-	if new_count <= 0:
-		return
-
-	shield_count_label.text = str(new_count)
-
-	if animate_change and new_count != previous_count:
-		_play_shield_badge_pulse()
-
-
-func _play_shield_badge_pulse() -> void:
-	shield_badge.scale = (
-		shield_badge_base_scale
-		* 1.35
-	)
-
-	var tween: Tween = create_tween()
-
-	tween.set_trans(
-		Tween.TRANS_BACK
-	)
-
-	tween.set_ease(
-		Tween.EASE_OUT
-	)
-
-	tween.tween_property(
-		shield_badge,
-		"scale",
-		shield_badge_base_scale,
-		0.25
-	)
+func set_shield_count(new_count: int, animate_change := true) -> void:
+	displayed_shield_count = maxi(0, new_count)
+	if shield_badge and shield_count_label:
+		ShieldVisual.update(shield_badge, shield_count_label, displayed_shield_count if is_face_up else 0, animate_change)
 
 
 # Rush unused-mana penalty presentation. The card rises out of the current

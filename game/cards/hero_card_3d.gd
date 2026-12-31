@@ -120,11 +120,19 @@ func _ready() -> void:
 
 	if hero_status_label != null:
 		hero_status_label.visible = false
+		hero_status_label.position = Vector3(0,0.20,0.85)
+		hero_status_label.rotation.x = -PI/2
+		hero_status_label.font = preload("res://ui/menu/fonts/Lalezar-Regular.ttf")
+		hero_status_label.font_size = 42
+		hero_status_label.pixel_size = 0.004
+		hero_status_label.outline_size = 12
+		hero_status_label.modulate = Color("b8faff")
 
 	if disabled_card != null:
 		disabled_card.visible = false
 
 	if shield_badge != null:
+		ShieldVisual.setup(shield_badge, shield_count_label)
 		shield_badge.visible = false
 
 	_prepare_mesh_art_material()
@@ -178,6 +186,8 @@ func _apply_home_transform() -> void:
 
 func set_face_up(value: bool) -> void:
 	is_face_up = value
+	if shield_badge:
+		shield_badge.visible = value and displayed_shield_count > 0
 
 	if not value:
 		if card_art != null:
@@ -395,36 +405,30 @@ func refresh_hero_status(
 
 	var parts: Array[String] = []
 
-	if card_instance.shield_count > 0:
-		parts.append(
-			"SHIELD %d"
-			% card_instance.shield_count
-		)
-
 	if card_instance.is_hero_furious(
 		turn_number
 	):
-		parts.append("FURY x2")
+		parts.append("خشم ×۲")
 
 	if card_instance.is_hero_sleeping(
 		turn_number
 	):
-		parts.append("SLEEP")
+		parts.append("خواب")
 
 	if card_instance.is_hero_rooted(
 		turn_number
 	):
-		parts.append("ROOT")
+		parts.append("ثابت")
 
 	if card_instance.is_hero_type_locked(
 		turn_number
 	):
-		parts.append("TYPE LOCK")
+		parts.append("قفل نوع")
 
 	if card_instance.is_hero_afrasiab_active(
 		turn_number
 	):
-		parts.append("POISON TRAP")
+		parts.append("تلهٔ سم")
 
 	hero_status_label.text = \
 		" | ".join(parts)
@@ -455,27 +459,13 @@ func set_disabled(
 	return 0.0
 
 
-func set_shield_count(
-	new_count: int,
-	_animate_change: bool = true
-) -> void:
-	new_count = maxi(
-		new_count,
-		0
-	)
+var displayed_shield_count := 0
+const ShieldVisual = preload("res://game/vfx/shield_badge.gd")
 
-	if shield_badge == null:
-		return
-
-	shield_badge.visible = \
-		new_count > 0
-
-	if (
-		new_count > 0
-		and shield_count_label != null
-	):
-		shield_count_label.text = \
-			str(new_count)
+func set_shield_count(new_count: int, animate_change := true) -> void:
+	displayed_shield_count = maxi(0, new_count)
+	if shield_badge and shield_count_label:
+		ShieldVisual.update(shield_badge, shield_count_label, displayed_shield_count if is_face_up else 0, animate_change)
 
 
 func play_rush_penalty_remove(

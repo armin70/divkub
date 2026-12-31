@@ -115,7 +115,7 @@ func _render() -> void:
 
 func _texture(parent: Node, name: String, rect: Rect2, aspect: bool = true) -> TextureRect:
 	var node := TextureRect.new()
-	node.texture = load(ART + name) as Texture2D
+	node.texture = load(name if name.begins_with("res://") else ART + name) as Texture2D
 	node.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	node.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if aspect else TextureRect.STRETCH_SCALE
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,9 +140,16 @@ func _click_region(rect: Rect2, handler: Callable, tooltip: String = "") -> Butt
 
 func _image_button(normal: String, hover: String, pressed: String, rect: Rect2, callback: Callable, tip: String = "") -> void:
 	var image := TextureButton.new()
-	image.texture_normal = load(ART + normal) as Texture2D
-	image.texture_hover = load(ART + hover) as Texture2D
-	image.texture_pressed = load(ART + pressed) as Texture2D
+	if normal == "portrait_tahmineh_default.png":
+		image.texture_normal = load(HeroDefinition.portrait_path("tahmineh"))
+		image.mouse_entered.connect(func(): image.self_modulate = Color(1.0, 1.2, 1.2))
+		image.mouse_exited.connect(func(): image.self_modulate = Color.WHITE)
+		image.button_down.connect(func(): image.self_modulate = Color(0.55, 0.55, 0.55))
+		image.button_up.connect(func(): image.self_modulate = Color.WHITE)
+	else:
+		image.texture_normal = load(ART + normal) as Texture2D
+		image.texture_hover = load(ART + hover) as Texture2D
+		image.texture_pressed = load(ART + pressed) as Texture2D
 	image.ignore_texture_size = true
 	image.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	image.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -236,7 +243,7 @@ func _open_collection_section(section: String) -> void:
 			menu.call("_section", section)
 
 func _render_portrait() -> void:
-	var portrait: String = "portrait_%s_default.png" % _hero_key
+	var portrait: String = HeroDefinition.portrait_path(_hero_key)
 	var skills_page := _page == "skills"
 	_texture(self, portrait, Rect2(118, 337, 534, 665) if skills_page else Rect2(150, 320, 450, 490))
 	var equipped := RPSMeta.get_champion_loadout(_hero_key)

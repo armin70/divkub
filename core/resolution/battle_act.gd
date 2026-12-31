@@ -49,4 +49,11 @@ var defender_landed_hits: int = 0
 var attacker_unshielded_hero_hits: int = 0
 var defender_unshielded_hero_hits: int = 0
 
+# The resolver reserves shields while evaluating successive matchups.
+# Commit each reserved block at contact, once, even on a skipped animation.
+var shield_target: CardInstance
+var reserved_blocks := 0
+var contacts := 0
+var modifiers_applied := false
+
 var resolved: bool = false

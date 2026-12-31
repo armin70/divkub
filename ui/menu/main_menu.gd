@@ -197,6 +197,8 @@ func _build_profile(big: bool) -> void:
 	var portrait_x: float = w - portrait_width
 	var portrait_tex: Texture2D = null
 	var hero_path: String = "res://assets/heroes/%s.png" % hero_key
+	if hero_key == "tahmineh":
+		hero_path = HeroDefinition.portrait_path(hero_key)
 	if ResourceLoader.exists(hero_path):
 		portrait_tex = load(hero_path) as Texture2D
 	elif hero_key == "rostam":

@@ -62,7 +62,7 @@ func show_hero(card: CardInstance, card_view: Node3D) -> void:
 		if _controller.has_method("_clear_drop_highlight"):
 			_controller.call("_clear_drop_highlight")
 	var definition: HeroDefinition = card.get_hero_definition()
-	_hero_art.texture = load("res://assets/menu/champions/portrait_%s_default.png" % _hero_key)
+	_hero_art.texture = load(HeroDefinition.portrait_path(_hero_key))
 	for child in _buttons.values():
 		_stage.remove_child(child)
 		child.queue_free()

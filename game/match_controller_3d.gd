@@ -993,13 +993,126 @@ func _online_seed_for_step(base_seed: int, step_index: int) -> int:
 	return maxi(1, mixed)
 
 
+const BoardFX = preload("res://game/vfx/board_feedback.gd")
+var _effects: BoardFX
+var _fx_state_id := 0
+var _seen_heroes := {}
+var _last_hand := {}
+var _shown_hp := {}
+
+func _board_fx() -> BoardFX:
+	if not is_instance_valid(_effects):
+		var layer := CanvasLayer.new()
+		layer.name = "BoardFeedback"
+		add_child(layer)
+		_effects = BoardFX.new()
+		layer.add_child(_effects)
+	if state and _fx_state_id != state.get_instance_id():
+		_fx_state_id = state.get_instance_id()
+		_seen_heroes.clear()
+		_last_hand.clear()
+		_shown_hp.clear()
+		_effects.events.clear()
+	_effects.get_parent().layer = 110 if tutorial_enabled else 6
+	_effects.camera = camera_3d
+	return _effects
+
+func _land(view: Node3D) -> void:
+	if not is_instance_valid(view) or not view.is_visible_in_tree() or not view.get("is_face_up"):
+		return
+	var card: CardInstance = view.get("card_instance")
+	if card == null or card.definition == null:
+		return
+	var tier := 2 if card.is_hero() else int(card.definition.behavior != null or card.definition.placed_vfx != null)
+	_board_fx().emit("land",view.global_position,[BoardFX.ICE,Color("d998ff"),BoardFX.GOLD][tier],0.36+0.09*tier,str(tier))
+
+func _active_bull() -> Node3D:
+	for node in get_tree().get_nodes_in_group("duel_charge"):
+		if node.is_visible_in_tree() and node.controller == self:
+			return node
+	return null
+
+func _result(card: CardInstance, outcome: int, gained: int) -> void:
+	if card == null or card.owner_id not in [1,2]:
+		return
+	var view := card_views.get(card.instance_id) as Node3D
+	if not is_instance_valid(view) or not view.is_visible_in_tree() or not view.get("is_face_up"):
+		return
+	var fx := _board_fx()
+	var point := view.global_position
+	fx.emit("result",point,[BoardFX.MINT,BoardFX.ICE,BoardFX.RED][outcome],0.71,["✓","=","×"][outcome])
+	if gained <= 0 or state.rush_mode_enabled or card.owner_id != local_player_id:
+		return
+	var button := _active_bull()
+	if button and button.has_method("queue_charge"):
+		var icon := button.get_node("active") as Node3D
+		button.queue_charge(gained,0.58)
+		fx.emit("fly",point,BoardFX.GOLD,0.50,"+%d" % gained,icon,0.08)
+
+func _show_health(view: Node3D, hero: CardInstance) -> void:
+	if not hero.is_hero() or not view.is_visible_in_tree() or not view.get("is_face_up"):
+		return
+	var fx := _board_fx()
+	var previous := int(_shown_hp.get(hero.instance_id,hero.hero_health))
+	_shown_hp[hero.instance_id] = hero.hero_health
+	var lost := previous - hero.hero_health
+	if lost <= 0:
+		return
+	var label := view.get_node_or_null("HeroHPLabel") as Label3D
+	if label:
+		fx.emit("delta",label.global_position,BoardFX.RED,0.91,"-%d" % lost)
+		var tween := label.create_tween()
+		tween.tween_property(label,"modulate",Color.WHITE,0.47).from(BoardFX.RED)
+		tween.parallel().tween_property(label,"scale",Vector3.ONE,0.41).from(Vector3.ONE*1.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _show_shield(view: Node3D, count: int, animate: bool) -> void:
+	var diff := count - int(view.get("displayed_shield_count"))
+	view.call("set_shield_count",count,animate)
+	if animate and diff and view.is_visible_in_tree() and view.get("is_face_up"):
+		var p := view.global_position + camera_3d.global_basis.x * -0.53
+		_board_fx().emit("delta",p,BoardFX.ICE,0.82,"%+d" % diff)
+
+func _hero_contact(act: BattleAct, left_view: Node3D, left_hp: Label3D, right_hp: Label3D) -> void:
+	if act.resolved or not is_instance_valid(left_hp) or not is_instance_valid(right_hp):
+		return
+	engine.apply_contact(act)
+	for hp: Label3D in [left_hp,right_hp]:
+		var from_left := hp == left_hp
+		var is_attacker: bool = (left_view.get("card_instance") == act.attacker) == from_left
+		var hero := act.attacker if is_attacker else act.defender
+		var lost := int(hp.text) - hero.hero_health
+		hp.text = str(hero.hero_health)
+		_shown_hp[hero.instance_id] = hero.hero_health
+		var blocked := hero == act.shield_target and act.contacts <= act.reserved_blocks
+		var badge := hp.get_node_or_null("ClashShield") as Label3D
+		if badge:
+			badge.visible = hero.shield_count > 0
+			badge.text = str(hero.shield_count)
+		if lost > 0 or blocked:
+			var tint := BoardFX.ICE if blocked else BoardFX.RED
+			var p := hp.get_parent_node_3d().global_position
+			_board_fx().emit("delta",p,tint,0.74,"-1")
+			var pulse := hp.create_tween()
+			pulse.tween_property(hp,"modulate",Color.WHITE,0.34).from(tint)
+			var real_view := card_views.get(hero.instance_id) as Node3D
+			if real_view:
+				real_view.call("set_shield_count",hero.shield_count,false)
+				real_view.call("refresh_hero_status",state.turn_number)
+
+
 func _apply_battle_act_network_safe(act: BattleAct) -> void:
 	if act == null or engine == null:
 		return
 	if online_mode:
 		online_battle_apply_index += 1
 		seed(_online_seed_for_step(online_battle_seed, online_battle_apply_index))
-	engine.apply_battle_act(act)
+	var before := engine.get_player_energy(local_player_id)
+	if not engine.apply_battle_act(act):
+		return
+	var gain := engine.get_player_energy(local_player_id) - before
+	_result(act.attacker,act.attacker_outcome,gain if act.attacker_owner_id == local_player_id else 0)
+	if act.defender_owner_id != 0:
+		_result(act.defender,act.defender_outcome,gain if act.defender_owner_id == local_player_id else 0)
 
 
 func _safe_online_property(
@@ -1241,7 +1354,9 @@ func _on_special_attack_requested() -> void:
 	if tutorial_enabled and tutorial_controller != null:
 		await tutorial_controller.play_special()
 	else:
-		_play_special_attack_feedback(local_player_id)
+		interaction_locked = true
+		await _play_special_attack_feedback(local_player_id)
+		interaction_locked = false
 	_refresh_board_shield_visuals(true)
 	hud.refresh(state, local_player_id)
 
@@ -1257,7 +1372,7 @@ func _try_bot_special_attack() -> bool:
 	if not engine.use_special_attack(bot_player_id):
 		return false
 
-	_play_special_attack_feedback(bot_player_id)
+	await _play_special_attack_feedback(bot_player_id)
 	_refresh_board_shield_visuals(true)
 	hud.refresh(state, local_player_id)
 	return true
@@ -1276,7 +1391,7 @@ func _play_special_attack_feedback(attacker_player_id: int) -> void:
 	if hero_view == null or not is_instance_valid(hero_view):
 		return
 
-	var button := get_parent().find_child("SpecialButton",true,false) as Node3D
+	var button := _active_bull()
 	var icon := button.get_node_or_null("active") as Sprite3D if button else null
 	var size := get_viewport().get_visible_rect().size
 	var origin := size * Vector2(0.15,0.85)
@@ -1776,7 +1891,7 @@ func _present_local_rush_transform(
 	_sync_visual_slots_for_player(local_player_id)
 	await _refresh_board_card_positions(local_player_id, true)
 	_refresh_board_shield_visuals(
-		false,
+		true,
 		local_player_id
 	)
 	if hud != null:
@@ -3065,7 +3180,7 @@ func _prepare_bot_turn() -> void:
 		used_tutorial_script = tutorial_controller.execute_scripted_bot_turn()
 
 	if not used_tutorial_script:
-		_try_bot_special_attack()
+		await _try_bot_special_attack()
 		if state.is_game_over():
 			return
 		# First chance: use an already-good Hero active before spending mana.
@@ -3190,7 +3305,9 @@ func _on_end_turn_pressed() -> void:
 	# Bot بعد از قفل‌شدن Turn تصمیم می‌گیرد.
 	# FAIR فقط Snapshot عمومی ابتدای Turn را می‌بیند؛
 	# کارت جدید و Move مخفی همین Turn برایش قابل شناسایی نیست.
-	_prepare_bot_turn()
+	interaction_locked = true
+	await _prepare_bot_turn()
+	interaction_locked = false
 	if state.is_game_over():
 		_finish_game()
 		return
@@ -3671,10 +3788,8 @@ func _refresh_public_special_target_status(
 
 	# Special's HP/shield result is public immediately, but the Hero's hidden
 	# R/P/S type/position must remain untouched until Reveal.
-	hero_view.set_shield_count(
-		hero.shield_count,
-		true
-	)
+	_show_health(hero_view,hero)
+	_show_shield(hero_view,hero.shield_count,true)
 	hero_view.refresh_hero_status(
 		state.turn_number
 	)
@@ -3773,11 +3888,7 @@ func _apply_online_public_action(payload: Dictionary) -> void:
 		)
 		return
 
-	_play_special_attack_feedback(sender_seat)
-
-	# Special is explicitly public, so its own HP/shield result is immediate.
-	# Do not refresh card fronts/types here: those may contain hidden switches.
-	_refresh_public_special_target_status(sender_seat)
+	await _play_special_attack_feedback(sender_seat)
 	_refresh_hud_without_hidden_opponent_leak()
 
 	if sender_seat == local_player_id:
@@ -4217,6 +4328,7 @@ func _reveal_bot_board_move(
 
 	await tween.finished
 	card_view.move_home(target_transform)
+	_land(card_view)
 
 func _pulse_existing_card(
 	card: CardInstance
@@ -4300,6 +4412,8 @@ func _reveal_bot_card(
 	if card_view == null:
 		return
 
+	_last_hand.erase(card.instance_id)
+	card_view.spin_play(reveal_step_time)
 	opponent_hand_views.erase(
 		card.instance_id
 	)
@@ -4409,7 +4523,7 @@ func _sync_local_hidden_planning_visuals() -> void:
 		local_player_id
 	)
 	_refresh_board_shield_visuals(
-		false,
+		true,
 		local_player_id
 	)
 	_refresh_pile_entities_for_player(
@@ -4662,6 +4776,11 @@ func _spawn_board_cards(
 		if card_view == null:
 			continue
 
+		if card.is_hero():
+			_board_fx()
+			if not _seen_heroes.has(card.instance_id):
+				_land(card_view)
+				_seen_heroes[card.instance_id] = true
 		if draggable:
 			card_view.drag_requested.connect(
 				Callable(
@@ -4670,6 +4789,34 @@ func _spawn_board_cards(
 				)
 			)
 
+
+func _deal_new(view: Card3D, index: int) -> void:
+	_board_fx()
+	var id := view.card_instance.instance_id
+	if not _last_hand.has(id):
+		view.spin_hand(true,minf(index,6)*0.036)
+		_last_hand[id] = true
+
+func _retire_hand() -> void:
+	var retained := {}
+	for player_id in [1,2]:
+		for card: CardInstance in state.get_player(player_id).hand:
+			retained[card.instance_id] = true
+	var duration := 0.0
+	for id in _last_hand.keys():
+		if retained.has(id):
+			continue
+		_last_hand.erase(id)
+		var view := card_views.get(id,opponent_hand_views.get(id)) as Card3D
+		if not is_instance_valid(view) or view.is_queued_for_deletion() or not view.is_visible_in_tree():
+			continue
+		if view.card_instance.zone == CardZone.Type.BOARD or view.card_instance.zone == CardZone.Type.REMOVED:
+			continue
+		var delay := minf(duration*0.28,0.14)
+		view.spin_hand(false,delay,0.23)
+		duration = 0.23+delay
+	if duration > 0:
+		await get_tree().create_timer(duration).timeout
 
 func _spawn_hand_cards() -> void:
 	var player: PlayerState = state.get_player(
@@ -4697,6 +4844,7 @@ func _spawn_hand_cards() -> void:
 
 		if card_view == null:
 			continue
+		_deal_new(card_view,index)
 
 		card_view.set_keep_selected(
 			kept_hand_card_ids.has(
@@ -4886,6 +5034,8 @@ func _start_card_drag(
 		tutorial_controller.notify_wrong_action()
 		return
 
+	if card_view is Card3D:
+		card_view.stop_deal()
 	dragged_card = card_view
 	pointer_start_position = screen_position
 	pointer_has_dragged = false
@@ -5597,6 +5747,7 @@ func _finish_card_drag(
 		# generic board-position/VFX path after that, because current_slot is no
 		# longer a valid board slot.
 		if card.zone == CardZone.Type.REMOVED:
+			_land(card_view)
 			kept_hand_card_ids.erase(card.instance_id)
 			card_view.set_keep_selected(false)
 			card_views.erase(card.instance_id)
@@ -5626,6 +5777,8 @@ func _finish_card_drag(
 			local_player_id
 		)
 
+		_last_hand.erase(card.instance_id)
+		card_view.spin_play(board_reflow_time)
 		pending_local_cards.append(
 			card
 		)
@@ -5715,6 +5868,7 @@ func _finish_card_drag(
 				)
 			else:
 				await _sync_local_board_visuals_only()
+				_land(card_views.get(card.instance_id))
 			_refresh_pile_entities_for_player(local_player_id)
 			_refresh_hud_without_hidden_opponent_leak()
 			if tutorial_enabled and tutorial_controller != null:
@@ -5735,6 +5889,7 @@ func _finish_card_drag(
 			true
 		)
 		_refresh_board_disabled_visuals(true, local_player_id)
+		_land(card_view)
 
 		_refresh_hud_without_hidden_opponent_leak()
 
@@ -5784,6 +5939,7 @@ func _present_local_hero_type_cover(
 		)
 		await tween.finished
 
+		_land(hero_view)
 		var vfx_duration: float = _play_card_placed_vfx(consumed_view)
 		if vfx_duration > 0.0:
 			await get_tree().create_timer(vfx_duration).timeout
@@ -5805,6 +5961,7 @@ func _present_local_hero_type_cover(
 		if hero_view.has_method("refresh_gesture_override_label"):
 			hero_view.call("refresh_gesture_override_label")
 		await _pulse_existing_card(hero)
+		_refresh_board_shield_visuals(true,local_player_id)
 
 
 func _sync_local_board_visuals_only() -> void:
@@ -6635,6 +6792,7 @@ func _spawn_opponent_hand_cards() -> void:
 
 		if card_view == null:
 			continue
+		_deal_new(card_view,index)
 
 		opponent_hand_views[
 			card.instance_id
@@ -6862,6 +7020,10 @@ func _start_animated_combat() -> void:
 		online_battle_apply_index = 0
 		seed(maxi(1, online_battle_seed))
 
+	var initial_shields := {}
+	for player in [state.player_one,state.player_two]:
+		for card: CardInstance in player.board.get_occupied_cards():
+			initial_shields[card.instance_id] = card.shield_count
 	_pending_shield_vfx.clear()
 	if not engine.card_shield_granted.is_connected(_queue_shield_vfx):
 		engine.card_shield_granted.connect(_queue_shield_vfx)
@@ -6878,6 +7040,14 @@ func _start_animated_combat() -> void:
 		return
 
 	await _sync_visual_state()
+	for id in initial_shields:
+		var view := card_views.get(id) as Node3D
+		if not is_instance_valid(view) or not view.is_visible_in_tree() or not view.get("is_face_up"):
+			continue
+		var card: CardInstance = view.get("card_instance")
+		if card.shield_count > initial_shields[id]:
+			view.call("set_shield_count",initial_shields[id],false)
+			_show_shield(view,card.shield_count,true)
 	# Shield-givers activate ONCE when begin_combat applies their buff.
 	await _play_pending_shields()
 
@@ -6988,6 +7158,8 @@ func _start_animated_combat() -> void:
 	if tutorial_controller != null and tutorial_controller.is_active():
 		tutorial_controller.prepare_new_turn_state()
 
+	await _retire_hand()
+
 	# Turn جدید کامل ساخته شده ولی Player هنوز حرکت مخفی انجام نداده.
 	# این وضعیت، حافظه عمومی Fair Bot برای کل این Turn است.
 	_capture_fair_bot_knowledge()
@@ -7054,6 +7226,9 @@ func _reveal_hidden_hero_views() -> void:
 			continue
 		if player_id == local_player_id:
 			hero_view.drag_requested.connect(Callable(self, "_start_card_drag"))
+		_land(hero_view)
+		_show_health(hero_view,hero)
+		_seen_heroes[hero.instance_id] = true
 		hero_view.set_shield_count(hero.shield_count, false)
 		hero_view.refresh_hero_status(state.turn_number)
 		revealed_views.append(hero_view)
@@ -7894,6 +8069,7 @@ func _animate_fury_extra_dealer_hit(act: BattleAct) -> void:
 	var attack := create_tween()
 	attack.tween_property(attacker_view, "global_position", target, combat_attack_time * 0.8)
 	await attack.finished
+	_card_contact(act)
 	var fallback_positions: Dictionary = {act.attacker.instance_id: start}
 	_start_dealer_hit_reactions([act], fallback_positions)
 	if combat_hit_pause > 0.0:
@@ -8543,6 +8719,7 @@ func _animate_fury_extra_pvp_hit(
 	var tween := create_tween()
 	tween.tween_property(winner_view, "global_position", target, combat_attack_time * 0.8)
 	await tween.finished
+	_card_contact(act)
 	if combat_hit_pause > 0.0:
 		await get_tree().create_timer(combat_hit_pause).timeout
 	var back := create_tween()
@@ -8632,6 +8809,18 @@ func _clash_overlay(sprite: Sprite3D, view: Node3D, act: BattleAct) -> Node3D:
 		label.render_priority = 12
 		label.outline_render_priority = 11
 		label.visible = true
+		if card.shield_count > 0:
+			var count := Label3D.new()
+			count.name = "ClashShield"
+			count.font_size = 86
+			count.outline_size = 18
+			count.no_depth_test = true
+			count.render_priority = 14
+			count.outline_render_priority = 13
+			count.modulate = BoardFX.ICE
+			count.text = str(card.shield_count)
+			label.add_child(count)
+			count.position = Vector3(-0.91,0,0.05)
 		return label
 	var winner := act.attacker if card == act.defender else act.defender
 	var outcome := act.attacker_outcome if card == act.defender else act.defender_outcome
@@ -8648,10 +8837,9 @@ func _clash_overlay(sprite: Sprite3D, view: Node3D, act: BattleAct) -> Node3D:
 
 
 # Only the two cinematic copies move. Their HP labels inherit each transform.
-func _hero_collision(left: Sprite3D, right: Sprite3D) -> void:
+func _hero_collision(left: Sprite3D, right: Sprite3D, duration: float, contact: Callable) -> void:
 	var home := [left.position, right.position]
 	var center := left.position.lerp(right.position, 0.5)
-	var duration := clash_show_duration_seconds
 	var motion := create_tween().set_parallel()
 	for i in 2:
 		var sprite := left if i == 0 else right
@@ -8666,6 +8854,7 @@ func _hero_collision(left: Sprite3D, right: Sprite3D) -> void:
 		motion.tween_property(sprite, "position", recoil, duration*0.12).from(hit).set_delay(duration*0.42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		motion.tween_property(sprite, "position", start, duration*0.12).from(recoil).set_delay(duration*0.54).set_trans(Tween.TRANS_SINE)
 	motion.tween_callback(_combat_flash.bind(Flourish.CLASH, left.get_parent().to_global(center))).set_delay(duration*0.40)
+	motion.tween_callback(contact).set_delay(duration*0.40)
 	motion.tween_interval(duration)
 	await motion.finished
 	left.position = home[0]
@@ -8721,7 +8910,10 @@ func _play_special_clash_for_act(
 			animation.stop()
 			animation.play("Idle")
 	if act.attacker.is_hero() and act.defender.is_hero():
-		await _hero_collision(left_card, right_card)
+		var count := maxi(1,maxi(act.attacker_landed_hits,act.defender_landed_hits))
+		var contact := _hero_contact.bind(act,left_view,left_overlay,right_overlay)
+		for i in count:
+			await _hero_collision(left_card,right_card,clash_show_duration_seconds/count,contact)
 	else:
 		await get_tree().create_timer(clash_show_duration_seconds).timeout
 	for overlay in [left_overlay, right_overlay]:
@@ -9243,6 +9435,7 @@ func _spawn_missing_local_hand_cards() -> void:
 
 		if card_view == null:
 			continue
+		_deal_new(card_view,index)
 		card_view.set_keep_selected(
 			kept_hand_card_ids.has(
 				card.instance_id
@@ -9483,10 +9676,8 @@ func _refresh_board_shield_visuals(
 			continue
 
 		card_view.refresh_front_visual()
-		card_view.set_shield_count(
-			card.shield_count,
-			animate_change
-		)
+		_show_health(card_view,card)
+		_show_shield(card_view,card.shield_count,animate_change)
 		card_view.refresh_card_status(
 			state.turn_number,
 			animate_change
@@ -9702,6 +9893,7 @@ func _play_placement_effects_with_showcase(card_view: Variant) -> void:
 
 	if not source.is_face_up or not source.is_visible_in_tree():
 		return
+	_land(source)
 	# A buffer earns its effect on the first successful shield, not on placement.
 	if ability_showcase_enabled and (def.behavior is FrontShieldBehavior or def.behavior is ToggleBufferBehavior):
 		return

@@ -63,6 +63,12 @@ static func build_sequence(
 	_add_all_player_pvp_clashes(state, sequence)
 	_append_bfg_column_wins(state, sequence)
 
+	# Restore the pre-contact balance. The reservations already determined
+	# outcomes, so a shield acquired later cannot retroactively cancel a hit.
+	for act in sequence.acts:
+		if act.shield_target != null:
+			act.shield_target.shield_count += act.reserved_blocks
+
 	return sequence
 static func _create_player_vs_dealer_act(
 	state: MatchState,
@@ -135,6 +141,7 @@ static func _create_player_vs_dealer_act(
 	elif outcome == BattleAct.Outcome.LOSS:
 		# Dealer hits consume Hero shields too, exactly like other incoming hits.
 		var hit_result: Dictionary = _apply_incoming_hits(
+			act,
 			player_card,
 			1,
 			outcome,
@@ -272,6 +279,7 @@ static func _create_player_vs_player_act(
 	if player_one_outcome == BattleAct.Outcome.WIN:
 		var player_one_hit_count: int = _get_winning_hit_count(state, player_one_card)
 		var player_one_hit_result: Dictionary = _apply_incoming_hits(
+			act,
 			player_two_card,
 			player_one_hit_count,
 			player_two_outcome,
@@ -288,6 +296,7 @@ static func _create_player_vs_player_act(
 	elif player_two_outcome == BattleAct.Outcome.WIN:
 		var player_two_hit_count: int = _get_winning_hit_count(state, player_two_card)
 		var player_two_hit_result: Dictionary = _apply_incoming_hits(
+			act,
 			player_one_card,
 			player_two_hit_count,
 			player_one_outcome,
@@ -946,7 +955,7 @@ static func _create_forced_pvp_win_act(
 	var winner_outcome: int = _opposite_outcome(loser_outcome)
 	var hit_result: Dictionary = {}
 	if winner_outcome == BattleAct.Outcome.WIN:
-		hit_result = _apply_incoming_hits(loser, 1, loser_outcome, winner.is_hero())
+		hit_result = _apply_incoming_hits(act, loser, 1, loser_outcome, winner.is_hero())
 		loser_outcome = int(hit_result.get("outcome", loser_outcome))
 		winner_outcome = _opposite_outcome(loser_outcome)
 
@@ -998,6 +1007,7 @@ static func _get_winning_hit_count(
 
 
 static func _apply_incoming_hits(
+	act: BattleAct,
 	loser: CardInstance,
 	hit_count: int,
 	current_outcome: int,
@@ -1019,9 +1029,11 @@ static func _apply_incoming_hits(
 	# Dealer, Hero or Special. Only a Hero-vs-Hero unshielded hit can reduce HP.
 	var shield_hits: int = mini(loser.shield_count, hit_count)
 	if shield_hits > 0:
+		act.shield_target = loser
+		act.reserved_blocks = shield_hits
 		loser.shield_count -= shield_hits
 		print(
-			"SHIELD USED | card=",
+			"SHIELD RESERVED | card=",
 			loser.definition.display_name if loser.definition != null else "Unknown",
 			" | hits=",
 			shield_hits,

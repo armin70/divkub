@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="HeroDefinition" format=3 uid="uid://dupawo5y4ota8"]
 
 [ext_resource type="Script" uid="uid://bp5hdyytixkvw" path="res://core/heroes/hero_definition.gd" id="1"]
-[ext_resource type="Texture2D" uid="uid://csbtjt0vm5wa4" path="res://assets/heroes/tahmineh.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://bv2k7w8p4hr6q" path="res://assets/hero_cards/tahmineh_veiled.png" id="2"]
 
 [resource]
 script = ExtResource("1")

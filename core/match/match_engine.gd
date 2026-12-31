@@ -278,10 +278,11 @@ func can_activate_hero_active(player_id: int) -> bool:
 	if hero_def == null:
 		return false
 	# Tahmineh's shield Active Roots her for the whole turn. If she already
-	# moved this turn, the Active is no longer legal.
+	# moved this turn, only a stored Motherhood exemption permits it.
 	if (
 		hero_def.hero_kind == HeroDefinition.HeroKind.TAHMINEH
 		and hero.hero_moves_this_turn > 0
+		and not bool(player.meta_flags.get("motherhood_next_shield", false))
 	):
 		return false
 	return player.current_mana >= hero_def.active_mana_cost
@@ -591,7 +592,8 @@ func _promote_back_to_front(
 		back_slot_id
 	)
 
-	if card == null:
+	# A root also prevents automatic promotion when the front card leaves.
+	if card == null or card.is_hero_rooted(state.turn_number):
 		return false
 	var moved: bool = player.board.move_card(
 		back_slot_id,
@@ -1330,7 +1332,8 @@ func apply_battle_act(
 		return false
 
 	# Apply equipped passives and armed skills before score/HP is committed.
-	_meta_modify_battle_act(act)
+	while act.contacts < maxi(1, maxi(act.attacker_landed_hits, act.defender_landed_hits)):
+		apply_contact(act)
 
 	var attacker_player: PlayerState = \
 		state.get_player(
@@ -1351,7 +1354,6 @@ func apply_battle_act(
 			defender_player.score += act.defender_points
 			_add_player_energy(defender_player, act.defender_points)
 
-	_apply_hero_health_damage_from_act(act)
 	_apply_hero_battle_metadata(act)
 
 	_run_resolved_behavior_for_side(
@@ -1378,49 +1380,29 @@ func apply_battle_act(
 	return true
 
 
-func _apply_hero_health_damage_from_act(act: BattleAct) -> void:
-	if act == null or act.type != BattleAct.Type.PLAYER_VS_PLAYER:
+# Both animated and instant resolution use the same per-hit operation.
+# Score, poison, card behaviors and energy still resolve once per BattleAct.
+func apply_contact(act: BattleAct) -> void:
+	if state == null or state.phase != MatchPhase.Type.BATTLE or act == null or act.resolved:
 		return
-
-	if (
-		act.attacker != null
-		and act.attacker.is_hero()
-		and act.defender != null
-		and act.defender.is_hero()
-		and act.attacker_outcome == BattleAct.Outcome.WIN
-		and act.attacker_unshielded_hero_hits > 0
-	):
-		var damage: int = mini(
-			act.attacker_unshielded_hero_hits,
-			maxi(0, act.defender.hero_health)
-		)
-		act.defender.hero_health = maxi(0, act.defender.hero_health - damage)
-		print(
-			"HERO HP DAMAGE | attacker=", act.attacker_owner_id,
-			" | target=", act.defender_owner_id,
-			" | damage=", damage,
-			" | hp=", act.defender.hero_health, "/", act.defender.hero_max_health
-		)
-
-	if (
-		act.defender != null
-		and act.defender.is_hero()
-		and act.attacker != null
-		and act.attacker.is_hero()
-		and act.defender_outcome == BattleAct.Outcome.WIN
-		and act.defender_unshielded_hero_hits > 0
-	):
-		var damage: int = mini(
-			act.defender_unshielded_hero_hits,
-			maxi(0, act.attacker.hero_health)
-		)
-		act.attacker.hero_health = maxi(0, act.attacker.hero_health - damage)
-		print(
-			"HERO HP DAMAGE | attacker=", act.defender_owner_id,
-			" | target=", act.attacker_owner_id,
-			" | damage=", damage,
-			" | hp=", act.attacker.hero_health, "/", act.attacker.hero_max_health
-		)
+	if act.contacts >= maxi(1, maxi(act.attacker_landed_hits, act.defender_landed_hits)):
+		return
+	if not act.modifiers_applied:
+		_meta_modify_battle_act(act)
+		act.modifiers_applied = true
+	act.contacts += 1
+	if act.shield_target != null and act.contacts <= act.reserved_blocks:
+		act.shield_target.shield_count = maxi(0, act.shield_target.shield_count - 1)
+		return
+	if act.type != BattleAct.Type.PLAYER_VS_PLAYER or not act.attacker or not act.defender:
+		return
+	if not act.attacker.is_hero() or not act.defender.is_hero():
+		return
+	var exposed := act.contacts - act.reserved_blocks
+	if act.attacker_outcome == BattleAct.Outcome.WIN and exposed <= act.attacker_unshielded_hero_hits:
+		act.defender.hero_health = maxi(0, act.defender.hero_health - 1)
+	elif act.defender_outcome == BattleAct.Outcome.WIN and exposed <= act.defender_unshielded_hero_hits:
+		act.attacker.hero_health = maxi(0, act.attacker.hero_health - 1)
 
 
 func _add_player_energy(player: PlayerState, amount: int) -> void:
@@ -2437,6 +2419,8 @@ func finish_combat() -> bool:
 		_run_dealer_enter_behaviors()
 
 	state.turn_number += 1
+	# Heroes held in the back by Shield Lock are free again.
+	_normalize_all_player_front_rows()
 
 	_start_new_turn_for_player(
 		state.player_one

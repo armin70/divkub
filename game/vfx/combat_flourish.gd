@@ -12,7 +12,7 @@ static var halo: GradientTexture2D
 
 func start(style: int, point: Vector3, anchor: Node3D = null) -> void:
 	kind = style
-	duration = [0.95, 0.95, 1.35, 0.21, 0.57][kind]
+	duration = [0.95, 0.95, 1.35, 0.32, 0.59][kind]
 	follow = anchor
 	fixed_point = point
 	if halo == null:
@@ -136,11 +136,11 @@ func _venom(t: float) -> void:
 
 func _impact(t: float) -> void:
 	var big := kind == CLASH
-	var radius := 270.0 if big else 47.0
+	var radius := 295.0 if big else 82.0
 	var u := 1.0 - pow(1.0-t, 3)
 	var gold := Color("ffb336")
 	var cyan := Color("64eeff")
-	for i in (38 if big else 8):
+	for i in (38 if big else 13):
 		var ray := Vector2.from_angle(i*2.4 + 0.3)
 		var length := radius * (0.57 + 0.5 * absf(sin(i*12.23)))
 		var end := ray * (0.12 + u) * length
@@ -150,6 +150,8 @@ func _impact(t: float) -> void:
 		if width.length_squared() > 0.04:
 			draw_colored_polygon([base-width,end,base+width],color)
 		draw_line(base,end,Color.WHITE,2,true)
+	if not big:
+		draw_arc(Vector2.ZERO, radius*u, 0, TAU, 32, Color(1,0.78,0.28,1-t), 4, true)
 	if big:
 		draw_arc(Vector2.ZERO, radius * (u+0.04),0,TAU,64,Color(1,0.87,0.53,1-t),9*(1-t),true)
 		draw_line(Vector2.LEFT*radius,Vector2.RIGHT*radius,Color(1,1,1,1-t),6*(1-t),true)
