@@ -31,6 +31,17 @@ func run():
 		key.pressed = true
 		key.keycode = KEY_F9
 		root.push_input(key)
-		assert(root.has_node("MetaDebugPanel"))
+		var panel = root.get_node("MetaDebugPanel/XPControls")
+		assert(panel.is_visible_in_tree() and panel.can_process())
+		var found := false
+		for button in panel.get_children():
+			if button is Button and button.text == "+100 XP":
+				found = button.get_global_rect().intersects(root.get_visible_rect())
+		assert(found)
+		key.keycode = KEY_ESCAPE
+		root.push_input(key)
+		await process_frame
+		await process_frame
+		assert(not root.has_node("MetaDebugPanel"))
 	print("WINDOWS XP PASS")
 	quit()

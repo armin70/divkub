@@ -54,7 +54,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not RPSMeta.is_test_mode() or not enabled or not (event is InputEventKey):
+	if get_tree().paused or not RPSMeta.is_test_mode() or not enabled or not (event is InputEventKey):
 		return
 	var key: InputEventKey = event as InputEventKey
 	if not key.pressed or key.echo or key.keycode != KEY_F9:

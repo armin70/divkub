@@ -10,7 +10,9 @@ var _confirm_dialog: ConfirmationDialog
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	RPSMeta.changed.connect(_refresh)
+	get_viewport().size_changed.connect(_resize)
+	_resize()
+	RPSMeta.changed.connect(_refresh, CONNECT_DEFERRED)
 	_refresh()
 
 func _refresh() -> void:
@@ -64,8 +66,16 @@ func _refresh() -> void:
 	var offline_record: Dictionary = RPSMeta.get_offline_record()
 	MenuArt.label(self, "آفلاین: %d برد / %d باخت" % [int(offline_record["wins"]), int(offline_record["losses"])], Rect2(920, 944, 860, 60), 31, Color("d9c7af"))
 
+func _resize() -> void:
+	MenuArt.fit(self)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE,KEY_F9]:
+		get_viewport().set_input_as_handled()
+		_close()
+
 func _close() -> void:
-	queue_free()
+	get_parent().queue_free()
 
 func _add_xp(amount: int) -> void:
 	RPSMeta.debug_adjust_champion_xp(RPSMeta.get_active_champion(), amount)

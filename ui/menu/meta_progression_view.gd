@@ -185,7 +185,8 @@ func _top_bar() -> void:
 	_countdown = _label("", Rect2(1082, 17, 382, 55), 24, CYAN)
 	_last_clock_second = -1
 	_click_region(Rect2(690, 8, 60, 82), _show_economy, "ذخیره طلا و انرژی")
-	# Reuse the gold '+' already painted in the reference; no extra debug button.
+	if RPSMeta.is_debug_panel_enabled():
+		MenuArt.text_button(self, "XP  F9", Rect2(953,16,127,61), _open_debug)
 	_click_region(Rect2(889, 8, 63, 84), _on_gold_plus, "بخش تست متا (فقط در حالت توسعه)")
 
 func _sub_asset(number: int) -> String:
@@ -550,7 +551,7 @@ func _meta_dialog_open() -> bool:
 	return false
 
 func _input(event: InputEvent) -> void:
-	if not visible or _meta_dialog_open():
+	if not is_visible_in_tree() or _meta_dialog_open() or get_parent().has_node("MetaDebugPanel"):
 		return
 	if event is InputEventKey:
 		var key_event: InputEventKey = event as InputEventKey
@@ -845,10 +846,14 @@ func _open_debug() -> void:
 	if parent == null or parent.has_node("MetaDebugPanel"):
 		return
 	var debug: Control = DebugPanel.new() as Control
-	debug.name = "MetaDebugPanel"
-	debug.size = Vector2(2400, 1080)
-	debug.z_index = 30
-	parent.add_child(debug)
+	var layer := CanvasLayer.new()
+	layer.name = "MetaDebugPanel"
+	layer.layer = 200
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	parent.add_child(layer)
+	debug.name = "XPControls"
+	layer.add_child(debug)
+	tree_exiting.connect(layer.queue_free, CONNECT_ONE_SHOT)
 
 func _go_menu_page(page: String) -> void:
 	# Rewards is an independent page; it must not open the hero selector.
