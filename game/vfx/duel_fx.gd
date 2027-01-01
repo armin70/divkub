@@ -116,7 +116,7 @@ func play(id: String, point: Vector2, follow: Node3D = null, pitch := 1.0) -> vo
 		oldest.queue_free()
 	var fx := Burst.new()
 	_bursts.add_child(fx)
-	fx.start(id, point, follow, 1.0 if heavy else (0.28 if id in LIGHT else 0.56))
+	fx.start(id, point, follow, 1.48 if heavy else (0.48 if id in LIGHT else 0.90))
 
 func card_effect(instance: Node3D, scene_path: String) -> void:
 	# Artist animations retain their own sound tracks and timing.

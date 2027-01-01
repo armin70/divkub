@@ -1,6 +1,6 @@
 [gd_resource type="Resource" script_class="CardDefinition" format=3 uid="uid://c61676aosilvw"]
 
-[ext_resource type="Texture2D" uid="uid://b3jx8qgwpbbt1" path="res://assets/ui/battle/8.png" id="1_5k3va"]
+[ext_resource type="Texture2D" uid="uid://lc34o3rjb5ie" path="res://assets/menu/interface/Decks/Sang.png" id="1_5k3va"]
 [ext_resource type="Script" uid="uid://bfa6ofr3bgyvd" path="res://core/cards/card_definition.gd" id="1_6sdfn"]
 
 [resource]

@@ -1330,7 +1330,7 @@ func _on_meta_skill_triggered(player_id: int, skill_id: String, detail: String) 
 	if player_id == local_player_id and is_instance_valid(hero_power_control):
 		# Passive score bonuses already appear in the result. Keep the HUD clear.
 		if skill_id not in ["legendary_pahlevoon", "palangi_armor", "vakandan_stone", "patience"]:
-			hero_power_control.show_meta_feedback(skill_id.replace("_", " ") + ": " + detail)
+			hero_power_control.show_meta_feedback(skill_id, detail)
 		var player := state.get_player(player_id)
 		if player and player.hero:
 			var view := card_views.get(player.hero.instance_id) as Node3D
@@ -3426,16 +3426,16 @@ func _refresh_hud_without_hidden_opponent_leak() -> void:
 		and online_public_opponent_mana >= 0
 	):
 		if hud.opponent_mana_label != null:
-			hud.opponent_mana_label.text = (
-				"Opponent Mana: %d / %d"
+			hud.opponent_mana_label.text = GameHUD.Art.digits(
+				"مانای حریف  %d / %d"
 				% [
 					online_public_opponent_mana,
 					online_public_opponent_mana_capacity
 				]
 			)
 		if hud.opponent_score_label != null:
-			hud.opponent_score_label.text = (
-				"Opponent Score: %d"
+			hud.opponent_score_label.text = GameHUD.Art.digits(
+				"امتیاز حریف  %d"
 				% online_public_opponent_score
 			)
 
@@ -5077,6 +5077,8 @@ func _start_card_drag(
 		tutorial_controller.notify_drag_started(card)
 
 func inspection_open() -> bool:
+	if is_instance_valid(hud) and is_instance_valid(hud.exit_confirmation) and hud.exit_confirmation.visible:
+		return true
 	if is_instance_valid(card_detail_overlay) and card_detail_overlay.visible:
 		return true
 	var inspector := get_tree().root.get_node_or_null("HeroFirstAbilityPopup") as CanvasLayer
@@ -9806,6 +9808,8 @@ func _ability_showcase_release_turn() -> void:
 	_ability_showcase_serving_ticket += 1
 
 
+const ShowcaseShade = preload("res://game/vfx/showcase_shade.gd")
+
 func _ability_showcase_destination() -> Transform3D:
 	# World-space fallback from the Inspector, not the Anchor's local position.
 	var angles: Vector3 = Vector3(
@@ -9892,6 +9896,8 @@ func _ability_showcase_enter(card_view: Card3D) -> Dictionary:
 			' | from=', card_view.global_position)
 	DuelFX.world("inspect", card_view.global_position, card_view)
 	var target_pose: Transform3D = _ability_showcase_destination()
+	var shade := ShowcaseShade.behind_card(get_viewport().get_camera_3d(),target_pose.origin,ability_showcase_fly_in)
+	snapshot["shade"] = shade
 	# Never unhide private / hidden opponent cards.
 	var movement: Tween = create_tween()
 	movement.tween_property(
@@ -9906,6 +9912,7 @@ func _ability_showcase_enter(card_view: Card3D) -> Dictionary:
 func _ability_showcase_exit(card_view: Card3D, snapshot: Dictionary) -> void:
 	if not bool(snapshot.get('acquired', false)):
 		return
+	ShowcaseShade.dismiss(snapshot.get('shade'),ability_showcase_fly_out)
 	if is_instance_valid(card_view) and card_view.is_inside_tree():
 		DuelFX.world("close", card_view.global_position, card_view)
 		var restore: Tween = create_tween()

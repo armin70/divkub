@@ -1,7 +1,7 @@
 [gd_resource type="Resource" script_class="CardDefinition" format=3 uid="uid://dq4xne4ldl7tp"]
 
 [ext_resource type="Script" uid="uid://bfa6ofr3bgyvd" path="res://core/cards/card_definition.gd" id="1_esruv"]
-[ext_resource type="Texture2D" uid="uid://csfggllogms6g" path="res://assets/cards/base/Rps Card Design (15).png" id="1_o4x0g"]
+[ext_resource type="Texture2D" uid="uid://0jq30jjj4nau" path="res://assets/menu/interface/Decks/normal.png" id="1_o4x0g"]
 
 [resource]
 script = ExtResource("1_esruv")

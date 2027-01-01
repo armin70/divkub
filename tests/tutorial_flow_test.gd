@@ -191,7 +191,11 @@ func run():
 	c._toggle_keep_card(selected)
 	assert(not selected.keep_selected and c.kept_hand_card_ids.is_empty())
 	print("PASS tutorial, hero skills, opponent inspection and hand collapse")
+	root.get_node("DuelFX").clear_transients()
 	for audio in root.find_children("*", "AudioStreamPlayer", true, false):
 		audio.stop()
 	await create_timer(0.25).timeout
+	# The audio mixer uses wall time with --fixed-fps.
+	OS.delay_msec(150)
+	await process_frame
 	quit()

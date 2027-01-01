@@ -148,7 +148,7 @@ func _select_skill(id: String) -> void:
 		_buttons[key].modulate = Color.WHITE if key == id else Color("b0a7b6")
 	var hero := _card.get_hero_definition()
 	var side := "قهرمان من" if _card.owner_id == _controller.get("local_player_id") else "قهرمان حریف"
-	var info := _ability_text(hero)
+	var info := ability_text(hero)
 	var title := String(info.title)
 	_description.text = String(info.description)
 	_cost.text = "توانایی اصلی  •  %d مانا" % hero.active_mana_cost
@@ -165,7 +165,7 @@ func _select_skill(id: String) -> void:
 	_title.text = "%s  /  %s  —  %s" % [side, Skills.HERO_NAMES.get(_hero_key, hero.display_name), title]
 	_update_activate_state()
 
-func _ability_text(hero: HeroDefinition) -> Dictionary:
+static func ability_text(hero: HeroDefinition) -> Dictionary:
 	match hero.hero_kind:
 		HeroDefinition.HeroKind.ROSTAM:
 			return {
@@ -362,6 +362,7 @@ func _build_ui() -> void:
 	column.add_child(actions)
 
 	_activate = Button.new()
+	preload("res://game/ui/battle_skin.gd").button(_activate)
 	_activate.text = "فعال‌کردن توانایی اولیه"
 	_activate.custom_minimum_size = Vector2(330, 68)
 	_activate.add_theme_font_size_override("font_size", 28)
@@ -369,6 +370,7 @@ func _build_ui() -> void:
 	actions.add_child(_activate)
 
 	_close = Button.new()
+	preload("res://game/ui/battle_skin.gd").button(_close,Color("482f59"),27)
 	_close.focus_mode = Control.FOCUS_NONE
 	_close.text = "بستن"
 	_close.custom_minimum_size = Vector2(170, 68)

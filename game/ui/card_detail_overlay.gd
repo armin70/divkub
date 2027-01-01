@@ -100,6 +100,7 @@ func _build_ui() -> void:
 	_image_holder.add_child(_card_image)
 
 	_close = Button.new()
+	preload("res://game/ui/battle_skin.gd").button(_close,Color("482f59"),27)
 	_close.text = "بستن"
 	_close.focus_mode = Control.FOCUS_NONE
 	_close.add_theme_font_override("font", preload("res://ui/menu/menu_skin.gd").FONT)

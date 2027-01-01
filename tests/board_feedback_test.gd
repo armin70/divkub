@@ -51,6 +51,7 @@ func run() -> void:
 	assert(not button.active_visual.visible and button._shown == 0)
 	print("PASS spin cancel, slot, shields, energy flight, ready and reset")
 	await check_hero_clash(c)
+	await check_hud(c)
 	root.get_node("DuelFX").clear_transients()
 	root.get_node("MusicManager").music_player.stop()
 	# The audio mixer runs on wall time even with --fixed-fps.
@@ -86,3 +87,46 @@ func check_hero_clash(c) -> void:
 			assert(t.hero_health == hp-1)
 	assert(found)
 	print("PASS cinematic two-contact Fury and HP label")
+
+func check_hud(c) -> void:
+	c.tutorial_controller.active = false
+	c.tutorial_controller.hide()
+	c.tutorial_controller._input_shield.hide()
+	c.hero_power_control.set_process(true)
+	var foe = c.state.get_player(3-c.local_player_id)
+	var energy = c.hero_energy_control
+	foe.energy_points = 19
+	await process_frame
+	await process_frame
+	assert(energy.visible and energy.opponent_bars[0].value == 15)
+	assert(energy.opponent_bars[1].value == 4 and energy.opponent_bars[2].value == 0)
+	foe.energy_points = 60
+	await process_frame
+	await process_frame
+	assert(energy._emblem.texture == energy.READY)
+	assert(c.hero_power_control.visible and c.hero_power_control._title.text == "خشم")
+	assert(not c.hero_power_control.active_button.get_global_rect().intersects(c.hero_power_control.skills_button.get_global_rect()))
+	c.hud._on_menu_button_pressed()
+	await process_frame
+	assert(c.hud.exit_confirmation.is_visible_in_tree() and c.inspection_open())
+	assert(c.hud.exit_confirmation.get_global_rect().size == root.get_visible_rect().size)
+	assert(c.hud.exit_yes_button.text == "خروج به منو")
+	c.hud.exit_no_button.pressed.emit()
+	assert(not c.inspection_open())
+	print("PASS enemy energy, ability, skills and modal exit")
+	# A separate board view is not repositioned by HandScreenLayout.
+	var view = c.card_scene.instantiate()
+	c.runtime_cards.add_child(view)
+	view.setup(c.state.get_player(c.local_player_id).hand[0],c.game_layout.get_board_place(c.local_player_id,0).card_anchor.global_transform,false,true)
+	var snapshot = await c._ability_showcase_enter(view)
+	assert(snapshot.acquired and view.global_transform.is_equal_approx(c._ability_showcase_destination()))
+	var shade = snapshot.shade
+	assert(shade and shade.is_visible_in_tree() and shade.modulate.a > .99)
+	var ramp = shade.texture.gradient
+	assert(ramp.sample(.45).a == 0 and ramp.sample(.95).a > .55)
+	assert(-shade.position.z > -shade.get_parent().to_local(view.global_position).z)
+	await c._ability_showcase_exit(view,snapshot)
+	await process_frame
+	assert(not is_instance_valid(shade))
+	view.queue_free()
+	print("PASS showcase shade placement and cleanup")

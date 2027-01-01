@@ -36,6 +36,8 @@ func _draw() -> void:
 		c.a = 1.0 - smoothstep(0.69,1.0,t)
 		var start := camera.unproject_position(pos)
 		var unit := clampf(get_viewport_rect().size.y / 900.0,0.53,2.0)
+		if DuelFX.exaggerated:
+			unit *= 1.36
 		if e.kind == "fly":
 			if not is_instance_valid(e.target) or not e.target.is_inside_tree():
 				continue
@@ -63,7 +65,7 @@ func _draw() -> void:
 			continue
 		if e.kind == "land":
 			var size := start.distance_to(camera.unproject_position(pos+camera.global_basis.x))
-			draw_set_transform(start,0,Vector2.ONE*size/100.0)
+			draw_set_transform(start,0,Vector2.ONE*size/(64.0 if DuelFX.exaggerated else 100.0))
 			_land(c,t,int(e.caption))
 		else:
 			draw_set_transform(start,0,Vector2.ONE*unit)

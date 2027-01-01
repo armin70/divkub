@@ -1,6 +1,9 @@
 class_name GameHUD
 extends CanvasLayer
 
+const BattleSkin = preload("res://game/ui/battle_skin.gd")
+const Art = BattleSkin.Art
+
 
 signal end_turn_pressed
 
@@ -56,7 +59,7 @@ var exit_yes_button: Button
 var exit_no_button: Button
 
 @export_category("Low Mana Feedback")
-@export var low_mana_message: String = "Not enough mana"
+@export var low_mana_message: String = "مانای کافی نداری"
 @export_range(20, 150, 5)
 var low_mana_vibration_ms: int = 45
 @export_range(0.2, 2.0, 0.05)
@@ -65,6 +68,7 @@ var low_mana_message_duration: float = 0.75
 var low_mana_toast: Label
 var low_mana_toast_tween: Tween
 var low_mana_visual_tween: Tween
+var _rush_layout := false
 
 # Prefer the whole PlayerManaPanel so its background texture and text
 # shake / flash together. If the scene does not have that wrapper,
@@ -80,6 +84,7 @@ func _ready() -> void:
 	# binary scene has changed several times, so the button may live elsewhere.
 	_setup_menu_button()
 	_build_exit_confirmation()
+	_style_hud()
 
 	end_turn_button.pressed.connect(
 		_on_end_turn_button_pressed
@@ -131,7 +136,8 @@ func _setup_menu_button() -> void:
 		# if an older/newer serialized HUD no longer contains MenuButton.
 		var fallback := Button.new()
 		fallback.name = "RuntimeMenuButton"
-		fallback.text = "BACK"
+		fallback.text = "بازگشت"
+		BattleSkin.button(fallback,BattleSkin.RED,24)
 		fallback.position = Vector2(18.0, 18.0)
 		fallback.size = Vector2(126.0, 52.0)
 		fallback.focus_mode = Control.FOCUS_NONE
@@ -155,7 +161,10 @@ func _build_exit_confirmation() -> void:
 	exit_confirmation.mouse_filter = Control.MOUSE_FILTER_STOP
 	exit_confirmation.z_index = 1000
 	exit_confirmation.visible = false
-	add_child(exit_confirmation)
+	var modal := CanvasLayer.new()
+	modal.layer = 165
+	add_child(modal)
+	modal.add_child(exit_confirmation)
 
 	var dark := ColorRect.new()
 	dark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -169,56 +178,94 @@ func _build_exit_confirmation() -> void:
 	exit_confirmation.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(470.0, 210.0)
+	panel.custom_minimum_size = Vector2(798, 384)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
 
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025, 0.035, 0.06, 0.98)
-	panel_style.border_color = Color(0.45, 0.82, 1.0, 0.95)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(16)
-	panel.add_theme_stylebox_override("panel", panel_style)
+	panel.add_theme_stylebox_override("panel", BattleSkin.popup())
 
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 22)
 	panel.add_child(content)
 
 	var title := Label.new()
-	title.text = "Return to Main Menu?"
+	title.text = "از نبرد خارج می‌شی؟"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 25)
+	BattleSkin.label(title, 53, BattleSkin.GOLD)
 	content.add_child(title)
 
 	var message := Label.new()
-	message.text = "Your current match will end."
+	message.text = "با برگشت به منو، این نبرد برای تو تموم می‌شه."
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message.add_theme_font_size_override("font_size", 17)
+	BattleSkin.label(message, 33)
 	content.add_child(message)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 18)
+	row.add_theme_constant_override("separation", 34)
 	content.add_child(row)
 
 	exit_no_button = Button.new()
-	exit_no_button.text = "NO"
-	exit_no_button.custom_minimum_size = Vector2(140.0, 52.0)
+	exit_no_button.text = "ادامهٔ نبرد"
+	BattleSkin.button(exit_no_button, BattleSkin.TEAL, 36)
+	exit_no_button.custom_minimum_size = Vector2(307, 87)
 	exit_no_button.focus_mode = Control.FOCUS_NONE
 	exit_no_button.process_mode = Node.PROCESS_MODE_ALWAYS
 	exit_no_button.pressed.connect(_cancel_return_to_menu)
 	row.add_child(exit_no_button)
 
 	exit_yes_button = Button.new()
-	exit_yes_button.text = "YES"
-	exit_yes_button.custom_minimum_size = Vector2(140.0, 52.0)
+	exit_yes_button.text = "خروج به منو"
+	BattleSkin.button(exit_yes_button, BattleSkin.RED, 36)
+	exit_yes_button.custom_minimum_size = Vector2(307, 87)
 	exit_yes_button.focus_mode = Control.FOCUS_NONE
 	exit_yes_button.process_mode = Node.PROCESS_MODE_ALWAYS
 	exit_yes_button.pressed.connect(_confirm_return_to_menu)
 	row.add_child(exit_yes_button)
 
 
+func _style_hud() -> void:
+	var info := $Root/PlayerInfo as VBoxContainer
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.custom_minimum_size.x = 526
+	var stats := PanelContainer.new()
+	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats.add_theme_stylebox_override("panel",BattleSkin.plate(Color("19172bea"),Color("ab8657"),20))
+	info.add_child(stats)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats.add_child(grid)
+	for line in [turn_label,opponent_mana_label,player_score_label,opponent_score_label]:
+		line.reparent(grid,false)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		BattleSkin.label(line, 29, BattleSkin.GOLD if line == turn_label else BattleSkin.CREAM)
+	var layout := func():
+		var area := get_viewport().get_visible_rect().size
+		info.position.x = area.x*0.024-7
+		info.position.y = area.y*(0.59 if _rush_layout else 0.43)
+		info.scale = Vector2.ONE * minf(area.x/2400,area.y/1080)
+	get_viewport().size_changed.connect(layout)
+	layout.call()
+	var panel := game_over_overlay.get_node("CenterContainer/GameOverPanel") as PanelContainer
+	panel.custom_minimum_size.x = 795
+	panel.add_theme_stylebox_override("panel",BattleSkin.popup())
+	game_over_overlay.get_node("DarkBackground").color = Color("070413cd")
+	BattleSkin.label(result_label,63,BattleSkin.GOLD)
+	BattleSkin.label(score_label,33)
+	BattleSkin.label(panel.get_node("Content/Label"),25,Color("d4c9de"))
+	BattleSkin.button(survey_button, BattleSkin.INK)
+	BattleSkin.button(restart_button)
+	restart_button.text = "بازگشت به منو"
+	game_over_overlay.z_index = 999
+
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(exit_confirmation) and exit_confirmation.visible:
+		if event.is_action_pressed("ui_cancel"):
+			_cancel_return_to_menu()
+			get_viewport().set_input_as_handled()
+		return
 	var match_node := get_tree().get_first_node_in_group("match_controller")
 	if match_node and match_node.blocks_background_input():
 		return
@@ -262,7 +309,7 @@ func _build_low_mana_feedback() -> void:
 	low_mana_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	low_mana_toast.z_index = 100
 	low_mana_toast.visible = false
-	low_mana_toast.add_theme_font_size_override("font_size", 19)
+	BattleSkin.label(low_mana_toast, 29)
 	low_mana_toast.add_theme_color_override(
 		"font_color",
 		Color(1.0, 0.84, 0.76, 1.0)
@@ -570,7 +617,6 @@ func show_dealer_notice(
 	)
 
 
-	add_child(exit_confirmation)
 func _get_music_manager() -> Node:
 	# Resolve from /root. This also makes running the gameplay scene directly
 	# from the editor safe when the Autoload entry is temporarily unavailable.
@@ -632,6 +678,7 @@ func _on_menu_button_pressed() -> void:
 	if not is_instance_valid(exit_confirmation):
 		return
 
+	DuelFX.sound("inspect")
 	exit_confirmation.visible = true
 	exit_confirmation.move_to_front()
 
@@ -685,14 +732,17 @@ func refresh(
 	if player == null or opponent == null:
 		return
 
-	turn_label.text = "Turn: %d" % state.turn_number
+	var info := $Root/PlayerInfo as VBoxContainer
+	_rush_layout = state.rush_mode_enabled
+	info.position.y = get_viewport().get_visible_rect().size.y*(0.59 if state.rush_mode_enabled else 0.43)
+	turn_label.text = Art.digits("نوبت %d" % state.turn_number)
 
 	if state.rush_mode_enabled:
 		player_score_label.text = \
-			"Your Cards: %d" % player.get_remaining_card_count()
+			"کارت‌های تو  %d" % player.get_remaining_card_count()
 
 		opponent_score_label.text = \
-			"Opponent Cards: %d" % opponent.get_remaining_card_count()
+			"کارت‌های حریف  %d" % opponent.get_remaining_card_count()
 	else:
 		var player_hp: int = (
 			player.hero.hero_health
@@ -705,10 +755,10 @@ func refresh(
 			else 0
 		)
 		player_score_label.text = \
-			"HP: %d" % player_hp
+			"جان تو  %d" % player_hp
 
 		opponent_score_label.text = \
-			"Enemy HP: %d" % opponent_hp
+			"جان حریف  %d" % opponent_hp
 
 	player_mana_label.text = \
 		" %d / %d" % [
@@ -717,11 +767,13 @@ func refresh(
 		]
 
 	opponent_mana_label.text = \
-		"Opponent Mana: %d / %d" % [
+		"مانای حریف  %d / %d" % [
 			opponent.current_mana,
 			opponent.mana_capacity
 		]
 
+	for line in [player_score_label,opponent_score_label,opponent_mana_label]:
+		line.text = Art.digits(line.text)
 	end_turn_button.disabled = (
 		player.is_ready
 		or state.phase != MatchPhase.Type.MAIN
@@ -743,11 +795,11 @@ func set_scores(
 ) -> void:
 	if player_score_label != null:
 		player_score_label.text = \
-			str(player_one_score)
+			Art.digits("کارت‌های تو  %d" % player_one_score)
 
 	if opponent_score_label != null:
 		opponent_score_label.text = \
-			str(player_two_score)
+			Art.digits("کارت‌های حریف  %d" % player_two_score)
 
 
 func show_game_over(
@@ -761,41 +813,13 @@ func show_game_over(
 ) -> void:
 	var ending := "draw" if is_draw else ("victory" if local_won else "defeat")
 	DuelFX.play(ending, get_viewport().get_visible_rect().size * Vector2(0.5,0.38))
-	if is_draw:
-		result_label.text = "DRAW"
-	elif local_won:
-		result_label.text = "YOU WIN"
-	else:
-		result_label.text = "YOU LOSE"
-
-	if rush_mode:
-		score_label.text = (
-			"YOUR CARDS LEFT: "
-			+ str(local_score)
-			+ "\n"
-			+ "OPPONENT CARDS LEFT: "
-			+ str(opponent_score)
-		)
-	elif hero_mode:
-		score_label.text = (
-			"YOUR HERO HP: "
-			+ str(local_score)
-			+ "\n"
-			+ "OPPONENT HERO HP: "
-			+ str(opponent_score)
-		)
-	else:
-		score_label.text = (
-			"YOUR SCORE: "
-			+ str(local_score)
-			+ "\n"
-			+ "OPPONENT SCORE: "
-			+ str(opponent_score)
-			+ "\n"
-			+ "SCORE DIFFERENCE: "
-			+ str(score_difference)
-		)
-
+	result_label.text = "مساوی شد!" if is_draw else ("پیروز شدی!" if local_won else "شکست خوردی")
+	var subject := "کارت‌های باقی‌ماندهٔ" if rush_mode else ("جان قهرمان" if hero_mode else "امتیاز")
+	score_label.text = Art.digits("%s تو  %d     ◆     %s حریف  %d" % [subject,local_score,subject,opponent_score])
+	if not rush_mode and not hero_mode:
+		score_label.text += Art.digits("\nاختلاف امتیاز  %d" % score_difference)
+	_cancel_return_to_menu()
+	game_over_overlay.move_to_front()
 	game_over_overlay.visible = true
 	game_over_overlay.modulate.a = 0.0
 

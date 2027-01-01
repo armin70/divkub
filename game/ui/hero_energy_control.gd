@@ -1,34 +1,62 @@
 class_name HeroEnergyControl
 extends Control
 
-
 signal special_attack_requested
-
-
-const ENERGY_PER_BAR: int = 15
-const MAX_BARS: int = 4
-const MAX_ENERGY: int = ENERGY_PER_BAR * MAX_BARS
+const BattleSkin = preload("res://game/ui/battle_skin.gd")
+const Art = BattleSkin.Art
+const EMPTY = preload("res://assets/ui/fixed_battle_hud/ultimate_empty.png")
+const READY = preload("res://assets/ui/fixed_battle_hud/ultimate_ready.png")
+const MAX_ENERGY := MatchEngine.MAX_ENERGY_POINTS
+const MAX_BARS := MatchEngine.MAX_ENERGY_BARS
+const ENERGY_PER_BAR := MatchEngine.ENERGY_PER_BAR
 
 var engine: MatchEngine
-var local_player_id: int = 1
-
-var local_panel: PanelContainer
-var opponent_panel: PanelContainer
-var local_title: Label
+var local_player_id := 1
+var opponent_panel: Panel
 var opponent_title: Label
-var local_bars: Array[ProgressBar] = []
 var opponent_bars: Array[ProgressBar] = []
-var special_button: Button
-var last_signature: String = ""
-
+var _emblem: TextureRect
+var _health: Label
+var _count: Label
+var last_signature := ""
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_build_ui()
-	set_process(true)
+	opponent_panel = Panel.new()
+	opponent_panel.name = "OpponentEnergyPanel"
+	opponent_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	opponent_panel.add_theme_stylebox_override("panel",BattleSkin.plate(Color("211929f5"),Color("c99857"),26))
+	Art.place(opponent_panel,self,Rect2(0,0,526,125))
+	var medallion := Panel.new()
+	medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	medallion.add_theme_stylebox_override("panel",BattleSkin.plate(Color("100f1b"),BattleSkin.GOLD,68))
+	Art.place(medallion,opponent_panel,Rect2(-10,-5,132,132))
+	_emblem = BattleSkin.crest(medallion,Rect2(6,6,120,120),EMPTY)
+	opponent_title = Art.label(opponent_panel,"انرژی حریف",Rect2(322,6,185,56),32,BattleSkin.GOLD)
+	_count = Art.label(opponent_panel,"",Rect2(218,6,120,56),29)
+	_count.text_direction = Control.TEXT_DIRECTION_LTR
+	_health = Art.label(opponent_panel,"",Rect2(130,6,95,56),27,Color("ffa6a0"))
+	_health.text_direction = Control.TEXT_DIRECTION_LTR
+	for i in MAX_BARS:
+		var bar := ProgressBar.new()
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.show_percentage = false
+		bar.max_value = ENERGY_PER_BAR
+		bar.add_theme_stylebox_override("background",Art.style(Color("100f1a"),Color("775039"),8))
+		var fill := Art.style(Color("e55531").lerp(Color("ffb52e"),i/3.0),Color("ffd984"),8)
+		fill.set_border_width_all(0)
+		bar.add_theme_stylebox_override("fill",fill)
+		Art.place(bar,opponent_panel,Rect2(136+i*93,73,86,26))
+		opponent_bars.append(bar)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+	hide()
 
+func _layout() -> void:
+	var area := get_viewport_rect().size
+	position = Vector2(area.x*0.024,area.y*0.287)
+	scale = Vector2.ONE * minf(area.x/2400,area.y/1080)
 
 func bind_match(new_engine: MatchEngine, new_local_player_id: int) -> void:
 	engine = new_engine
@@ -36,181 +64,28 @@ func bind_match(new_engine: MatchEngine, new_local_player_id: int) -> void:
 	last_signature = ""
 	_refresh_now()
 
-
 func _process(_delta: float) -> void:
 	_refresh_now()
 
-
-func _build_ui() -> void:
-	#local_panel = _build_energy_panel(false)
-	#local_panel.name = "LocalEnergyPanel"
-	#local_panel.anchor_left = 1.0
-	#local_panel.anchor_top = 1.0
-	#local_panel.anchor_right = 1.0
-	#local_panel.anchor_bottom = 1.0
-	#local_panel.offset_left = -600.0
-	#local_panel.offset_top = -150.0
-	#local_panel.offset_right = -30.0
-	#local_panel.offset_bottom = -35.0
-	#add_child(local_panel)
-
-	opponent_panel = _build_energy_panel(true)
-	opponent_panel.name = "OpponentEnergyPanel"
-
-	opponent_panel.anchor_left = 0.0
-	opponent_panel.anchor_top = 0.0
-	opponent_panel.anchor_right = 0.0
-	opponent_panel.anchor_bottom = 0.0
-
-	opponent_panel.offset_left = 30.0
-	opponent_panel.offset_top = 250.0
-	opponent_panel.offset_right = 600.0
-	opponent_panel.offset_bottom = 331.0
-	add_child(opponent_panel)
-
-func _build_energy_panel(is_opponent: bool) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025, 0.035, 0.055, 0.90)
-	panel_style.border_color = Color(0.38, 0.62, 0.92, 0.85)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(12)
-	panel_style.content_margin_left = 14.0
-	panel_style.content_margin_right = 14.0
-	panel_style.content_margin_top = 9.0
-	panel_style.content_margin_bottom = 9.0
-	panel.add_theme_stylebox_override("panel", panel_style)
-
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 6)
-	panel.add_child(root)
-
-	var title := Label.new()
-	title.add_theme_font_size_override("font_size", 18)
-	root.add_child(title)
-	if is_opponent:
-		opponent_title = title
-	#else:
-		#local_title = title
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 7)
-	root.add_child(row)
-
-	var target_array: Array[ProgressBar] = opponent_bars if is_opponent else local_bars
-	for _index: int in range(MAX_BARS):
-		var bar := ProgressBar.new()
-		bar.custom_minimum_size = Vector2(58.0, 17.0)
-		bar.min_value = 0.0
-		bar.max_value = float(ENERGY_PER_BAR)
-		bar.value = 0.0
-		bar.show_percentage = false
-
-		var empty_style := StyleBoxFlat.new()
-		empty_style.bg_color = Color(0.08, 0.10, 0.14, 0.95)
-		empty_style.border_color = Color(0.25, 0.32, 0.42, 1.0)
-		empty_style.set_border_width_all(1)
-		empty_style.set_corner_radius_all(5)
-		bar.add_theme_stylebox_override("background", empty_style)
-
-		var fill_style := StyleBoxFlat.new()
-		fill_style.bg_color = (
-			Color(0.20, 0.82, 1.0, 1.0)
-			if not is_opponent
-			else Color(1.0, 0.38, 0.24, 1.0)
-		)
-		fill_style.set_corner_radius_all(5)
-		bar.add_theme_stylebox_override("fill", fill_style)
-
-		row.add_child(bar)
-		target_array.append(bar)
-
-	if not is_opponent:
-		special_button = Button.new()
-		special_button.text = "SPECIAL ATTACK"
-		special_button.focus_mode = Control.FOCUS_NONE
-		special_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		special_button.mouse_filter = Control.MOUSE_FILTER_STOP
-		special_button.add_theme_font_size_override("font_size", 18)
-		special_button.pressed.connect(_on_special_pressed)
-		root.add_child(special_button)
-
-	return panel
-
-
 func _refresh_now() -> void:
-	if engine == null or engine.state == null:
-		visible = false
+	if not engine or not engine.state or engine.state.rush_mode_enabled:
+		hide()
 		return
-
-	var state: MatchState = engine.state
-	if state.rush_mode_enabled:
-		visible = false
+	var local := engine.state.get_player(local_player_id)
+	var foe := engine.state.get_player(3-local_player_id)
+	if not local or not foe or not local.hero or not foe.hero:
+		hide()
 		return
-
-	var local_player: PlayerState = state.get_player(local_player_id)
-	var opponent_id: int = 2 if local_player_id == 1 else 1
-	var opponent: PlayerState = state.get_player(opponent_id)
-	if (
-		local_player == null
-		or opponent == null
-		or local_player.hero == null
-		or opponent.hero == null
-	):
-		visible = false
-		return
-
-	visible = true
-	var signature: String = "%d|%d|%d|%d|%d|%d|%d|%d" % [
-		local_player.energy_points,
-		opponent.energy_points,
-		local_player.hero.hero_health,
-		opponent.hero.hero_health,
-		local_player.hero.shield_count,
-		opponent.hero.shield_count,
-		state.turn_number,
-		int(state.phase)
-	]
+	show()
+	var energy := clampi(foe.energy_points,0,MAX_ENERGY)
+	var signature := "%d/%d/%d" % [energy,foe.hero.hero_health,foe.hero.hero_max_health]
 	if signature == last_signature:
 		return
 	last_signature = signature
-
-	#local_title.text = "ENERGY  %d/%d   •   HERO HP %d/%d" % [
-		#clampi(local_player.energy_points, 0, MAX_ENERGY),
-		#MAX_ENERGY,
-		#maxi(0, local_player.hero.hero_health),
-		#maxi(1, local_player.hero.hero_max_health)
-	#]
-	opponent_title.text = "ENEMY ENERGY  %d/%d   •   HERO HP %d/%d" % [
-		clampi(opponent.energy_points, 0, MAX_ENERGY),
-		MAX_ENERGY,
-		maxi(0, opponent.hero.hero_health),
-		maxi(1, opponent.hero.hero_max_health)
-	]
-
-	_refresh_bar_values(local_bars, local_player.energy_points)
-	_refresh_bar_values(opponent_bars, opponent.energy_points)
-
-	if special_button != null:
-		special_button.disabled = not engine.can_use_special_attack(local_player_id)
-		special_button.text = (
-			"SPECIAL ATTACK — READY"
-			if not special_button.disabled
-			else "SPECIAL ATTACK — 4 BARS"
-		)
-
-
-func _refresh_bar_values(bars: Array[ProgressBar], energy: int) -> void:
-	var remaining: int = clampi(energy, 0, MAX_ENERGY)
-	for bar: ProgressBar in bars:
-		if bar == null:
-			continue
-		var segment_value: int = mini(ENERGY_PER_BAR, remaining)
-		bar.value = float(segment_value)
-		remaining = maxi(0, remaining - ENERGY_PER_BAR)
-
-
-func _on_special_pressed() -> void:
-	special_attack_requested.emit()
+	var full := energy == MAX_ENERGY
+	_emblem.texture = READY if full else EMPTY
+	opponent_title.text = "حمله آماده‌ست" if full else "انرژی حریف"
+	_count.text = Art.digits("%d/%d" % [energy, MAX_ENERGY])
+	_health.text = Art.digits("♥ %d/%d" % [maxi(0,foe.hero.hero_health),foe.hero.hero_max_health])
+	for i in MAX_BARS:
+		opponent_bars[i].value = clampi(energy - i*ENERGY_PER_BAR,0,ENERGY_PER_BAR)

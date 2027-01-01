@@ -1,6 +1,8 @@
 class_name RushSacrificeControl
 extends Control
 
+const BattleSkin = preload("res://game/ui/battle_skin.gd")
+
 
 signal sacrifice_drop_requested(screen_position: Vector2)
 signal gesture_chosen(gesture: int)
@@ -46,7 +48,7 @@ const DRAG_THRESHOLD: float = 12.0
 # X is the distance from the left edge.
 # ------------------------------------------------------------------
 const RUSH_LEFT_BUTTON_X: float = 40.0
-const SACRIFICE_BUTTON_Y: float = 0.38
+const قربانی_BUTTON_Y: float = 0.38
 const MY_CARDS_BUTTON_Y: float = 0.49
 
 const RUSH_NOTE_TEXTURE_PATH: String = "res://assets/ui/battle/rush_mode_note.png"
@@ -64,39 +66,25 @@ func _ready() -> void:
 func _build_ui() -> void:
 	sacrifice_button = Button.new()
 	sacrifice_button.name = "RushSacrificeButton"
-	sacrifice_button.text = "SACRIFICE\nروی کارت بکش"
+	sacrifice_button.text = "قربانی\nروی کارت بکش"
 	sacrifice_button.focus_mode = Control.FOCUS_NONE
 	sacrifice_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	sacrifice_button.anchor_left = 0.0
-	sacrifice_button.anchor_top = SACRIFICE_BUTTON_Y
+	sacrifice_button.anchor_top = قربانی_BUTTON_Y
 	sacrifice_button.anchor_right = 0.0
-	sacrifice_button.anchor_bottom = SACRIFICE_BUTTON_Y
+	sacrifice_button.anchor_bottom = قربانی_BUTTON_Y
 	sacrifice_button.offset_left = RUSH_LEFT_BUTTON_X
 	sacrifice_button.offset_top = -40.0
 	sacrifice_button.offset_right = 300.0
 	sacrifice_button.offset_bottom = 40.0
-	sacrifice_button.add_theme_font_size_override("font_size", 24)
+	BattleSkin.button(sacrifice_button,BattleSkin.RED,23)
 	add_child(sacrifice_button)
-
-	var normal_style := StyleBoxFlat.new()
-	normal_style.bg_color = Color(0.08, 0.035, 0.10, 0.94)
-	normal_style.border_color = Color(0.95, 0.48, 0.90, 0.95)
-	normal_style.set_border_width_all(2)
-	normal_style.set_corner_radius_all(12)
-
-	var hover_style := normal_style.duplicate() as StyleBoxFlat
-	hover_style.bg_color = Color(0.16, 0.05, 0.18, 0.98)
-	hover_style.border_color = Color(1.0, 0.72, 0.96, 1.0)
-
-	sacrifice_button.add_theme_stylebox_override("normal", normal_style)
-	sacrifice_button.add_theme_stylebox_override("hover", hover_style)
-	sacrifice_button.add_theme_stylebox_override("pressed", hover_style)
 	sacrifice_button.button_down.connect(_on_sacrifice_button_down)
 	sacrifice_button.pressed.connect(_on_sacrifice_button_tapped)
 
 	remaining_cards_button = Button.new()
 	remaining_cards_button.name = "RushRemainingCardsButton"
-	remaining_cards_button.text = "MY CARDS\nView remaining"
+	remaining_cards_button.text = "کارت‌های باقی‌مانده"
 	remaining_cards_button.focus_mode = Control.FOCUS_NONE
 	remaining_cards_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	remaining_cards_button.anchor_left = 0.0
@@ -107,10 +95,7 @@ func _build_ui() -> void:
 	remaining_cards_button.offset_top = -40.0
 	remaining_cards_button.offset_right = 300.0
 	remaining_cards_button.offset_bottom = 40.0
-	remaining_cards_button.add_theme_font_size_override("font_size", 22)
-	remaining_cards_button.add_theme_stylebox_override("normal", normal_style.duplicate())
-	remaining_cards_button.add_theme_stylebox_override("hover", hover_style.duplicate())
-	remaining_cards_button.add_theme_stylebox_override("pressed", hover_style.duplicate())
+	BattleSkin.button(remaining_cards_button,BattleSkin.TEAL,25)
 	remaining_cards_button.pressed.connect(_on_remaining_cards_pressed)
 	add_child(remaining_cards_button)
 
@@ -126,7 +111,7 @@ func _build_ui() -> void:
 	instruction_label.offset_right = 470.0
 	instruction_label.offset_bottom = -42.0
 	instruction_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	instruction_label.add_theme_font_size_override("font_size", 16)
+	BattleSkin.label(instruction_label,21)
 	instruction_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	instruction_label.add_theme_constant_override("outline_size", 5)
 	instruction_label.visible = false
@@ -161,19 +146,15 @@ func _build_ui() -> void:
 	choice_panel.anchor_top = 0.5
 	choice_panel.anchor_right = 0.5
 	choice_panel.anchor_bottom = 0.5
-	choice_panel.offset_left = -235.0
-	choice_panel.offset_top = -118.0
-	choice_panel.offset_right = 235.0
-	choice_panel.offset_bottom = 118.0
+	choice_panel.offset_left = -320.0
+	choice_panel.offset_top = -145.0
+	choice_panel.offset_right = 320.0
+	choice_panel.offset_bottom = 145.0
 	choice_panel.z_index = 300
 	choice_panel.visible = false
 	add_child(choice_panel)
 
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.025, 0.03, 0.055, 0.98)
-	panel_style.border_color = Color(0.90, 0.46, 0.88, 1.0)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(16)
+	var panel_style := BattleSkin.inset()
 	choice_panel.add_theme_stylebox_override("panel", panel_style)
 
 	var content := VBoxContainer.new()
@@ -183,14 +164,14 @@ func _build_ui() -> void:
 	choice_title = Label.new()
 	choice_title.text = "نوع جدید کارت را انتخاب کن"
 	choice_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	choice_title.add_theme_font_size_override("font_size", 22)
+	BattleSkin.label(choice_title,32,BattleSkin.GOLD)
 	content.add_child(choice_title)
 
 	var warning := Label.new()
 	warning.text = "یک کارت تصادفی دیگر از زمینت برای همیشه حذف می‌شود."
 	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	warning.add_theme_font_size_override("font_size", 14)
+	BattleSkin.label(warning,22)
 	content.add_child(warning)
 
 	var row := HBoxContainer.new()
@@ -198,15 +179,16 @@ func _build_ui() -> void:
 	row.add_theme_constant_override("separation", 12)
 	content.add_child(row)
 
-	rock_button = _make_choice_button("ROCK", CardGesture.Type.ROCK)
-	paper_button = _make_choice_button("PAPER", CardGesture.Type.PAPER)
-	scissors_button = _make_choice_button("SCISSORS", CardGesture.Type.SCISSORS)
+	rock_button = _make_choice_button("سنگ", CardGesture.Type.ROCK)
+	paper_button = _make_choice_button("کاغذ", CardGesture.Type.PAPER)
+	scissors_button = _make_choice_button("قیچی", CardGesture.Type.SCISSORS)
 	row.add_child(rock_button)
 	row.add_child(paper_button)
 	row.add_child(scissors_button)
 
 	cancel_button = Button.new()
-	cancel_button.text = "CANCEL"
+	BattleSkin.button(cancel_button,BattleSkin.RED,22)
+	cancel_button.text = "انصراف"
 	cancel_button.focus_mode = Control.FOCUS_NONE
 	cancel_button.custom_minimum_size = Vector2(150.0, 42.0)
 	cancel_button.pressed.connect(_on_choice_cancelled)
@@ -282,7 +264,7 @@ func _build_rush_note() -> void:
 		fallback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		fallback.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fallback.add_theme_font_size_override("font_size", 28)
+		BattleSkin.label(fallback,28)
 		rush_note_understood_button.add_child(fallback)
 
 
@@ -325,19 +307,15 @@ func _build_remaining_cards_panel() -> void:
 	remaining_cards_panel.anchor_top = 0.5
 	remaining_cards_panel.anchor_right = 0.5
 	remaining_cards_panel.anchor_bottom = 0.5
-	remaining_cards_panel.offset_left = -390.0
+	remaining_cards_panel.offset_left = -420.0
 	remaining_cards_panel.offset_top = -330.0
-	remaining_cards_panel.offset_right = 390.0
+	remaining_cards_panel.offset_right = 420.0
 	remaining_cards_panel.offset_bottom = 330.0
 	remaining_cards_panel.z_index = 320
 	remaining_cards_panel.visible = false
 	add_child(remaining_cards_panel)
 
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.02, 0.025, 0.045, 0.985)
-	panel_style.border_color = Color(0.68, 0.76, 1.0, 0.98)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(16)
+	var panel_style := BattleSkin.inset()
 	remaining_cards_panel.add_theme_stylebox_override("panel", panel_style)
 
 	var root := VBoxContainer.new()
@@ -345,15 +323,15 @@ func _build_remaining_cards_panel() -> void:
 	remaining_cards_panel.add_child(root)
 
 	remaining_cards_title = Label.new()
-	remaining_cards_title.text = "MY REMAINING CARDS"
+	remaining_cards_title.text = "کارت‌های باقی‌ماندهٔ من"
 	remaining_cards_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	remaining_cards_title.add_theme_font_size_override("font_size", 24)
+	BattleSkin.label(remaining_cards_title,29)
 	root.add_child(remaining_cards_title)
 
 	var hint := Label.new()
-	hint.text = "These are every card you still own in this Rush match."
+	hint.text = "این کارت‌ها هنوز در این نبرد در اختیار تو هستند."
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 14)
+	BattleSkin.label(hint,19)
 	root.add_child(hint)
 
 	var scroll := ScrollContainer.new()
@@ -370,13 +348,15 @@ func _build_remaining_cards_panel() -> void:
 	scroll.add_child(remaining_cards_grid)
 
 	remaining_cards_empty_label = Label.new()
-	remaining_cards_empty_label.text = "No cards remaining."
+	BattleSkin.label(remaining_cards_empty_label,22)
+	remaining_cards_empty_label.text = "کارتی باقی نمانده."
 	remaining_cards_empty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	remaining_cards_empty_label.visible = false
 	root.add_child(remaining_cards_empty_label)
 
 	var close := Button.new()
-	close.text = "CLOSE"
+	BattleSkin.button(close,BattleSkin.RED,22)
+	close.text = "بستن"
 	close.focus_mode = Control.FOCUS_NONE
 	close.custom_minimum_size = Vector2(170.0, 46.0)
 	close.pressed.connect(_hide_remaining_cards)
@@ -387,8 +367,8 @@ func _make_choice_button(text: String, gesture: int) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(120.0, 54.0)
-	button.add_theme_font_size_override("font_size", 17)
+	button.custom_minimum_size = Vector2(157.0, 58.0)
+	BattleSkin.button(button,BattleSkin.TEAL,23)
 	button.pressed.connect(_on_gesture_button_pressed.bind(gesture))
 	return button
 
@@ -420,7 +400,7 @@ func set_interaction_available(value: bool) -> void:
 func set_remaining_cards(cards: Array[CardInstance]) -> void:
 	cached_remaining_cards = cards.duplicate()
 	if remaining_cards_title != null:
-		remaining_cards_title.text = "MY REMAINING CARDS  •  %d" % cached_remaining_cards.size()
+		remaining_cards_title.text = "کارت‌های باقی‌ماندهٔ من  •  %d" % cached_remaining_cards.size()
 	if remaining_cards_panel != null and remaining_cards_panel.visible:
 		_rebuild_remaining_cards_grid()
 
@@ -483,7 +463,7 @@ func _make_remaining_card_tile(card: CardInstance) -> Control:
 	name_label.text = card.definition.display_name
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.add_theme_font_size_override("font_size", 14)
+	BattleSkin.label(name_label,16)
 	box.add_child(name_label)
 
 	var type_label := Label.new()
@@ -492,9 +472,9 @@ func _make_remaining_card_tile(card: CardInstance) -> Control:
 		_zone_name(card.zone)
 	]
 	type_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	type_label.add_theme_font_size_override("font_size", 12)
+	BattleSkin.label(type_label,15)
 	if card.has_gesture_override():
-		type_label.text += "  •  CHANGED"
+		type_label.text += "  •  تغییر یافته"
 	box.add_child(type_label)
 
 	return tile
@@ -503,29 +483,29 @@ func _make_remaining_card_tile(card: CardInstance) -> Control:
 func _gesture_name(gesture: int) -> String:
 	match gesture:
 		CardGesture.Type.ROCK:
-			return "ROCK"
+			return "سنگ"
 		CardGesture.Type.PAPER:
-			return "PAPER"
+			return "کاغذ"
 		CardGesture.Type.SCISSORS:
-			return "SCISSORS"
+			return "قیچی"
 		_:
-			return "OTHER"
+			return "سایر"
 
 
 func _zone_name(zone: int) -> String:
 	match zone:
 		CardZone.Type.HAND:
-			return "HAND"
+			return "دست"
 		CardZone.Type.BOARD:
-			return "BOARD"
+			return "زمین"
 		CardZone.Type.DRAW:
-			return "DRAW"
+			return "دستهٔ کشیدن"
 		CardZone.Type.DISCARD:
-			return "DISCARD"
+			return "سوخته"
 		CardZone.Type.RESERVE:
-			return "RESERVE"
+			return "ذخیره"
 		_:
-			return "IN PLAY"
+			return "در بازی"
 
 
 func _on_sacrifice_button_down() -> void:
@@ -550,7 +530,7 @@ func _on_sacrifice_button_tapped() -> void:
 	if not rush_visible:
 		return
 	show_message(
-		"این دکمه را روی کارت موردنظرت بکش. بعد از انتخاب ROCK، PAPER یا SCISSORS، "
+		"این دکمه را روی کارت موردنظرت بکش. بعد از انتخاب سنگ، کاغذ یا قیچی، "
 		+ "یک کارت تصادفی دیگر از زمینت برای همیشه فدا و حذف می‌شود."
 	)
 

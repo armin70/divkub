@@ -31,14 +31,14 @@ func _point(t: float) -> Vector2:
 	return source.lerp(target,u) + Vector2.UP * sin(u*PI)*source.distance_to(target)*0.19
 
 func _draw() -> void:
-	var r := get_viewport_rect().size.y * 0.058
+	var r := get_viewport_rect().size.y * (0.091 if DuelFX.exaggerated else 0.058)
 	var gold := Color("ffb032")
 	var hot := Color("fff6bf")
 	var age := (time-CONTACT)/0.68
 	if age < 0.24:
 		for i in range(18,0,-1):
 			var strength := 1.0-i/19.0
-			var point := _point(time-i*0.012)
+			var point := _point(time-i*(0.019 if DuelFX.exaggerated else 0.012))
 			draw_circle(point,r*strength*0.82,Color(Color.ORANGE_RED,0.15*strength))
 			draw_circle(point,r*strength*0.34,Color(gold,0.52))
 		var center := _point(time)

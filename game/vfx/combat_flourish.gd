@@ -39,6 +39,8 @@ func _process(delta: float) -> void:
 	var world := follow.global_position if is_instance_valid(follow) else fixed_point
 	position = camera.unproject_position(world)
 	scale = Vector2.ONE * position.distance_to(camera.unproject_position(world + camera.global_basis.x)) / 100.0
+	if DuelFX.exaggerated:
+		scale *= 1.54 + 0.25*sin(PI*elapsed/duration)
 	queue_redraw()
 
 func _glow(p: Vector2, radius: float, color: Color) -> void:
@@ -84,6 +86,10 @@ func _fury(t: float) -> void:
 			var pos := Vector2(side * lerpf(-124, 124, u), lerpf(-136, 136, u) - sin(u * PI) * 55)
 			if i > 0 and last != pos:
 				var w := sin(i * PI / 26) * 18
+				if DuelFX.exaggerated:
+					for trail in [1,2]:
+						var offset: Vector2 = Vector2(-side*19,10)*trail
+						draw_line(last+offset,pos+offset,Color(1,0.5,0.09,0.49/trail),w,true)
 				draw_line(last, pos, Color("be2518"), w * 1.6, true)
 				draw_line(last, pos, Color("ffac26"), w, true)
 				draw_line(last, pos, Color("fffbd3"), w * 0.45, true)

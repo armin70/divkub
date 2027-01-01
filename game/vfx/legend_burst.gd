@@ -20,7 +20,7 @@ func start(id: String, point: Vector2, follow: Node3D, strength: float) -> void:
 	position = point
 	anchor = follow
 	power = strength
-	life = 0.24 + strength * 0.56
+	life = 0.32 + strength * 0.54
 	match id:
 		"ward","shield","break","mana","tie","draw","slot","disabler","land": ink = ICE
 		"damage","lose","defeat","empty","killer","saw": ink = RED
@@ -118,11 +118,11 @@ func _speed_lines(t: float) -> void:
 	var focus := position.clamp(screen*0.22,screen*0.78)
 	var phase := sin(PI * pow(t,0.65))
 	draw_set_transform(-position/scale, 0, Vector2.ONE/scale)
-	for i in 48:
-		var ray := Vector2.from_angle(i*TAU/48.0)
+	for i in 76:
+		var ray := Vector2.from_angle(i*TAU/76.0)
 		var border := 0.52 / maxf(absf(ray.x)/screen.x,absf(ray.y)/screen.y)
 		var start := center + ray*border
-		var strength := 0.18 + 0.39*absf(sin(i*47.3))
+		var strength := 0.21 + 0.47*absf(sin(i*47.3))
 		var end := start.lerp(focus, strength*phase)
 		if start.distance_squared_to(end) < 1.0: continue
 		var w := (end-start).normalized().orthogonal() * (3+12*absf(sin(i*13.4))) * screen.y/1080
@@ -131,16 +131,38 @@ func _speed_lines(t: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
+# Staggered waves leave the center clear. Collection cues flow inward.
+func _shockwaves(t: float, reverse: bool) -> void:
+	for wave in (3 if power > 1 else 2):
+		var phase := (t - wave*0.13)*1.37
+		if phase <= 0 or phase >= 1:
+			continue
+		var travel := 1.0 - pow(1.0-phase,2.6)
+		var radius := 38 + (326-wave*32)*((1-travel) if reverse else travel)
+		var color := ink if wave != 1 else GOLD
+		var alpha := sin(PI*pow(phase,0.6))
+		draw_arc(Vector2.ZERO,radius,0,TAU,68,Color(color,0.22*alpha),29*(1-phase),true)
+		draw_arc(Vector2.ZERO,radius,0,TAU,68,Color(color.lightened(0.64),alpha),5*(1-phase),true)
+		for i in 12:
+			var a := i*TAU/12.0 + (phase if wave%2 else -phase)
+			var dir := Vector2.from_angle(a)
+			var p := dir*radius
+			var spike := (26 + 65*(1-phase)) if i%3 == 0 else 19.0
+			var w := dir.orthogonal()*8
+			draw_colored_polygon([p+w,p+dir*spike,p-w,p-dir*13],Color(color,alpha))
+			draw_line(p,p+dir*spike*0.88,Color(Color.WHITE,alpha),2.5,true)
+
 func _draw() -> void:
 	var t := age/life
-	if kind in ["clash","strike","victory","defeat","bomb"] and t > 0.001:
+	if (power > 1 or kind in ["break","launch","draw"]) and t > 0.001:
 		_speed_lines(t)
 	var ease := 1.0-pow(1-t,3)
 	var r := 45+211*ease
 	var reverse := kind in ["collector","pick","discard","charge","close","lose"]
 	if reverse:
 		r = 30+198*(1-ease)
-	_glow(Vector2.ZERO, 210*(1-t), Color(ink, 0.46*(1-t)))
+	_shockwaves(t,reverse)
+	_glow(Vector2.ZERO, 270*(1-t), Color(ink, 0.56*(1-t)))
 	match kind:
 		"ward","shield","hero","ready","rare","buffer","credit_card","replace","slot":
 			_seal(t, r*0.79)
@@ -158,14 +180,14 @@ func _draw() -> void:
 			draw_arc(Vector2.ZERO,r,0,TAU,48,Color(ink,0.3),16*(1-t),true)
 			draw_arc(Vector2.ZERO,r,0,TAU,48,ink.lightened(0.6),3,true)
 	# Ballistic embers: a repeatable pattern, independent of online match seeds.
-	var count := int(10+power*29)
+	var count := int(14+power*33)
 	for i in count:
 		var d := Vector2.from_angle(i*2.39996)
 		var p := d*r*(0.62+0.82*absf(sin(i*42.3)))
 		p.y += 99*t*t if kind != "victory" else -165*t
 		var c := ink if i%3 else ink.lightened(0.76)
 		var side := d.orthogonal()*(2.5+2*(i%2))
-		var tail := d*(14+43*(1-t))
+		var tail := d*(18+78*(1-t))
 		draw_colored_polygon([p+side,p+d*6,p-side,p-tail],c)
 		if i%4 == 0:
 			_glow(p,28,c)

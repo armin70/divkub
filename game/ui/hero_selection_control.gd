@@ -1,6 +1,8 @@
 class_name HeroSelectionControl
 extends CanvasLayer
 
+const BattleSkin = preload("res://game/ui/battle_skin.gd")
+const SkillPopup = preload("res://game/ui/hero_first_ability_popup.gd")
 
 signal hero_chosen(hero_definition: HeroDefinition)
 
@@ -17,6 +19,9 @@ var ground_hint_label: Label
 var ground_hint_image: TextureRect
 
 
+static func _hero_name(hero: HeroDefinition) -> String:
+	return ChampionSkillCatalog.HERO_NAMES.get(RPSMeta.champion_id_from_hero(hero),hero.display_name)
+
 func _ready() -> void:
 	layer = 180
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -25,8 +30,8 @@ func _ready() -> void:
 
 func configure(
 	hero_definitions: Array[HeroDefinition],
-	title_text: String = "هیروت را انتخاب کن",
-	subtitle_text: String = "تصویر، تایپ و اکتیو هر هیرو را قبل از انتخاب ببین."
+	title_text: String = "قهرمانت را انتخاب کن",
+	subtitle_text: String = "قبل از انتخاب، نوع کارت و توانایی هر قهرمان را ببین."
 ) -> void:
 	heroes = hero_definitions
 	if not is_node_ready():
@@ -51,7 +56,7 @@ func show_ground_instruction(hero: HeroDefinition) -> void:
 	ground_hint_label.text = (
 		"جای شروع %s را مستقیماً روی زمین خودت انتخاب کن\n"
 		+ "هیروهای هر دو بازیکن تا پایان مبارزه اول مخفی می‌مانند."
-	) % hero.display_name
+	) % _hero_name(hero)
 	ground_hint_image.texture = hero.front_texture
 
 
@@ -74,14 +79,15 @@ func _build_ui() -> void:
 	root.add_child(dim)
 
 	selection_panel = PanelContainer.new()
+	selection_panel.add_theme_stylebox_override("panel",BattleSkin.inset())
 	selection_panel.anchor_left = 0.5
 	selection_panel.anchor_top = 0.5
 	selection_panel.anchor_right = 0.5
 	selection_panel.anchor_bottom = 0.5
-	selection_panel.offset_left = -610.0
-	selection_panel.offset_top = -345.0
-	selection_panel.offset_right = 610.0
-	selection_panel.offset_bottom = 345.0
+	selection_panel.offset_left = -760.0
+	selection_panel.offset_top = -430.0
+	selection_panel.offset_right = 760.0
+	selection_panel.offset_bottom = 430.0
 	root.add_child(selection_panel)
 
 	var outer_box := VBoxContainer.new()
@@ -89,15 +95,15 @@ func _build_ui() -> void:
 	selection_panel.add_child(outer_box)
 
 	selection_title_label = Label.new()
-	selection_title_label.text = "هیروت را انتخاب کن"
+	selection_title_label.text = "قهرمانت را انتخاب کن"
 	selection_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	selection_title_label.add_theme_font_size_override("font_size", 34)
+	BattleSkin.label(selection_title_label,43,BattleSkin.GOLD)
 	outer_box.add_child(selection_title_label)
 
 	selection_subtitle_label = Label.new()
-	selection_subtitle_label.text = "تصویر، تایپ و اکتیو هر هیرو را قبل از انتخاب ببین."
+	selection_subtitle_label.text = "قبل از انتخاب، نوع کارت و توانایی هر قهرمان را ببین."
 	selection_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	selection_subtitle_label.add_theme_font_size_override("font_size", 19)
+	BattleSkin.label(selection_subtitle_label,22)
 	outer_box.add_child(selection_subtitle_label)
 
 	hero_row = HBoxContainer.new()
@@ -107,6 +113,7 @@ func _build_ui() -> void:
 	outer_box.add_child(hero_row)
 
 	ground_hint_panel = PanelContainer.new()
+	ground_hint_panel.add_theme_stylebox_override("panel",BattleSkin.plate())
 	ground_hint_panel.anchor_left = 0.5
 	ground_hint_panel.anchor_top = 0.0
 	ground_hint_panel.anchor_right = 0.5
@@ -136,7 +143,7 @@ func _build_ui() -> void:
 	ground_hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	ground_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ground_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ground_hint_label.add_theme_font_size_override("font_size", 20)
+	BattleSkin.label(ground_hint_label,24)
 	ground_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_row.add_child(ground_hint_label)
 
@@ -157,7 +164,8 @@ func _rebuild_hero_cards() -> void:
 			continue
 
 		var card_panel := PanelContainer.new()
-		card_panel.custom_minimum_size = Vector2(360.0, 500.0)
+		card_panel.add_theme_stylebox_override("panel",BattleSkin.inset(Color("272236")))
+		card_panel.custom_minimum_size = Vector2(468.0, 550.0)
 		hero_row.add_child(card_panel)
 
 		var box := VBoxContainer.new()
@@ -173,26 +181,28 @@ func _rebuild_hero_cards() -> void:
 		box.add_child(image)
 
 		var name_label := Label.new()
-		name_label.text = "%s  —  %s" % [hero.display_name, _gesture_name(hero.gesture)]
+		name_label.text = "%s  —  %s" % [_hero_name(hero), _gesture_name(hero.gesture)]
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_label.add_theme_font_size_override("font_size", 24)
+		BattleSkin.label(name_label,31,BattleSkin.GOLD)
 		box.add_child(name_label)
 
 		var ability_label := Label.new()
-		ability_label.text = "اکتیو: %s — %d مانا\n%s" % [
-			hero.active_title,
+		var ability := SkillPopup.ability_text(hero)
+		ability_label.text = BattleSkin.Art.digits("%s — %d مانا\n%s" % [
+			ability.title,
 			hero.active_mana_cost,
-			hero.active_description
-		]
+			ability.description
+		])
 		ability_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		ability_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		ability_label.add_theme_font_size_override("font_size", 17)
+		BattleSkin.label(ability_label,23)
+		ability_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		box.add_child(ability_label)
 
 		var choose_button := Button.new()
 		choose_button.custom_minimum_size = Vector2(0.0, 58.0)
-		choose_button.text = "انتخاب %s" % hero.display_name
-		choose_button.add_theme_font_size_override("font_size", 20)
+		choose_button.text = "انتخاب %s" % _hero_name(hero)
+		BattleSkin.button(choose_button,BattleSkin.TEAL,30)
 		choose_button.pressed.connect(_on_hero_selected.bind(hero))
 		box.add_child(choose_button)
 

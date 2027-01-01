@@ -282,6 +282,8 @@ func _show_visual_copy(item: Dictionary) -> void:
 	layer.process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().root.add_child(layer)
 
+	var shade := preload("res://game/vfx/showcase_shade.gd").behind_copy(layer,target_center.x/viewport_size.x,fly_in_seconds)
+
 	# Single animated parent keeps the transparent 3D VFX exactly aligned
 	# with the raised card during fly in, hold and fly out.
 	var visual := Control.new()
@@ -396,6 +398,7 @@ func _show_visual_copy(item: Dictionary) -> void:
 	move_out.tween_property(visual, "position", start_pos, fly_out_seconds)
 	move_out.parallel().tween_property(visual, "scale", Vector2.ONE * 0.16, fly_out_seconds)
 	move_out.parallel().tween_property(visual, "modulate:a", 0.0, fly_out_seconds)
+	move_out.parallel().tween_property(shade, "modulate:a", 0.0, fly_out_seconds)
 	await get_tree().create_timer(fly_out_seconds + 0.04, true).timeout
 	if is_instance_valid(layer):
 		layer.queue_free()
