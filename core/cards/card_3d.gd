@@ -105,6 +105,7 @@ func _ready() -> void:
 	_build_card_status_label()
 
 	card_name.visible = false
+	mana_label.font = preload("res://ui/menu/menu_skin.gd").FONT
 	mana_label.visible = false
 	mana.visible = false
 
@@ -127,7 +128,7 @@ func _refresh_hand_mana_label() -> void:
 	if not show_mana:
 		return
 
-	mana_label.text = str(card_instance.get_mana_cost())
+	mana_label.text = preload("res://ui/menu/menu_skin.gd").digits(card_instance.get_mana_cost())
 
 
 func _build_card_status_label() -> void:

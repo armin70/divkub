@@ -16,6 +16,7 @@ static func setup(badge: Node3D, label: Label3D) -> void:
 	badge.add_child(plate)
 	label.position = Vector3(0,0.02,-0.01)
 	label.rotation.x = -PI/2
+	label.font = preload("res://ui/menu/menu_skin.gd").FONT
 	label.font_size = 72
 	label.pixel_size = 0.005
 	label.outline_size = 12
@@ -27,7 +28,7 @@ static func update(badge: Node3D, label: Label3D, count: int, animate: bool) -> 
 	var previous := int(badge.get_meta("count",0))
 	badge.set_meta("count",count)
 	badge.visible = count > 0
-	label.text = str(count)
+	label.text = preload("res://ui/menu/menu_skin.gd").digits(count)
 	if count == previous:
 		return
 	var old := badge.get_meta("pulse",null) as Tween if badge.has_meta("pulse") else null

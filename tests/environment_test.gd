@@ -35,4 +35,9 @@ func _run() -> void:
 	for card in settings.available_cards:
 		assert(settings.get_copy_limit(card) == int(rules.cards[card.resource_path]))
 	print("ENVIRONMENT AND RULES PASS release_preview=", preview)
+	await process_frame
+	root.get_node("DuelFX").clear_transients()
+	root.get_node("MusicManager").music_player.stop()
+	OS.delay_msec(150)
+	await process_frame
 	quit()

@@ -44,6 +44,7 @@ func _ready() -> void:
 	remaining.name = "RemainingMana"
 	remaining.position = mana_icons[0].position + Vector3(-0.5, 0.1, 0)
 	remaining.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	remaining.font = preload("res://ui/menu/menu_skin.gd").FONT
 	remaining.font_size = 52
 	remaining.pixel_size = 0.006
 	remaining.modulate = Color("bcf9ff")
@@ -77,7 +78,7 @@ func _process(_delta: float) -> void:
 		return
 
 	visible = true
-	remaining.text = str(player.current_mana)
+	remaining.text = preload("res://ui/menu/menu_skin.gd").digits(player.current_mana)
 
 	# خیلی مهم:
 	# وقتی انیمیشن مصرف مانا در حال پخش است،

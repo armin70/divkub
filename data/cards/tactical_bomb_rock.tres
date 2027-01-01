@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bfa6ofr3bgyvd" path="res://core/cards/card_definition.gd" id="1_card"]
 [ext_resource type="Script" uid="uid://dd63qy73tltcy" path="res://core/cards/behaviors/tactical_bomb_behavior.gd" id="2_behavior"]
-[ext_resource type="Texture2D" uid="uid://b7tig2suhhd5r" path="res://assets/cards/corrected_new_batch/tactical_bomb_rock.jpg" id="3_art"]
+[ext_resource type="Texture2D" path="res://assets/cards/new_set/bomb_rock.png" id="3_art"]
 [ext_resource type="Texture2D" uid="uid://bjncey7ccafd8" path="res://assets/card_info/new_corrected/146.jpg" id="99_info"]
 [ext_resource type="Resource" path="res://data/vfx/bomb_placed_vfx.tres" id="vfx"]
 

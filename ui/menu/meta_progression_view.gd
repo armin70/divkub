@@ -75,7 +75,7 @@ func _process(_delta: float) -> void:
 	var now: int = int(Time.get_unix_time_from_system())
 	if now != _last_clock_second:
 		_last_clock_second = now
-		_countdown.text = "%d/%d · %s" % [RPSMeta.get_energy(), RPSMeta.ENERGY_MAX, RPSMeta.get_energy_countdown()]
+		_countdown.text = MenuArt.digits("%d/%d · %s" % [RPSMeta.get_energy(), RPSMeta.ENERGY_MAX, RPSMeta.get_energy_countdown()])
 
 func refresh() -> void:
 	if not is_inside_tree() or _redraw_queued:
@@ -123,7 +123,7 @@ func _texture(parent: Node, name: String, rect: Rect2, aspect: bool = true) -> T
 	return node
 
 func _label(text: String, rect: Rect2, font_size: int = 32, color: Color = WHITE, right: bool = false) -> Label:
-	var result: Label = MenuArt.label(self, text, rect, font_size, color)
+	var result: Label = MenuArt.label(self, MenuArt.digits(text), rect, font_size, color)
 	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_CENTER
 	result.clip_text = true
 	return result

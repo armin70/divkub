@@ -90,7 +90,8 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 
 func _text(value: String, p: Vector2, color: Color, size: int) -> void:
-	var font := ThemeDB.fallback_font
+	var font := preload("res://ui/menu/menu_skin.gd").FONT
+	value = preload("res://ui/menu/menu_skin.gd").digits(value)
 	p.x -= font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size).x*0.5
 	draw_string_outline(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,size,7,Color(0.02,0.02,0.06,color.a))
 	draw_string(font,p,value,HORIZONTAL_ALIGNMENT_LEFT,-1,size,color)

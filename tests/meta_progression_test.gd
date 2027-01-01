@@ -42,4 +42,10 @@ func _initialize() -> void:
 	assert(int(meta.get_champion_progress("afrasiab")["required_xp"]) == 0)
 
 	print("META PROGRESSION TESTS PASSED")
-	quit(0)
+	meta.free()
+	await process_frame
+	root.get_node("DuelFX").clear_transients()
+	root.get_node("MusicManager").music_player.stop()
+	OS.delay_msec(150)
+	await process_frame
+	quit()

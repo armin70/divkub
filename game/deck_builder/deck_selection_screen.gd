@@ -16,6 +16,10 @@ var root_control: Control
 var selected_counts: Dictionary = {}
 var active_index := -1
 var editing := false
+var discard_overlay: ColorRect
+var original_counts: Dictionary
+var original_name: String
+const BattleSkin = preload("res://game/ui/battle_skin.gd")
 var page := "gallery"
 var search_text := ""
 var reverse_sort := false
@@ -72,7 +76,7 @@ func _resize() -> void:
  MenuArt.fit(root_control)
 
 func _input(event: InputEvent) -> void:
- if read_only or deck_drag_card == null:
+ if is_instance_valid(discard_overlay) or read_only or deck_drag_card == null:
   return
 
  if event is InputEventMouseMotion and not deck_drag_is_touch:
@@ -224,6 +228,8 @@ func open_editor(index: int = -1) -> void:
  MenuArt.place(name_edit,root_control,Rect2(2015,915,370,50))
  name_edit.tooltip_text = "نام دسته"
  MenuArt.button(root_control,"Sort/Default.png","Sort/Default.png","Sort/pressed.png",Rect2(2010,10,278,103),func(): deck_sort_desc = not deck_sort_desc; _update_counts()).tooltip_text = "مرتب‌سازی کارت‌های انتخاب‌شده"
+ original_name = name_edit.text
+ original_counts = selected_counts.duplicate()
  name_edit.editable = not read_only
  MenuArt.button(root_control,"Back/Default.png","Back/Default.png","Back/pressed.png",Rect2(2290,18,95,90),_cancel_editor).tooltip_text = "بازگشت"
  for i in range(3):
@@ -296,12 +302,8 @@ func _rebuild_cards() -> void:
   var m := MenuArt.button(tile,"card counter/"+kind+"/"+minus+".png","","",Rect2(124,5,43,43),_change.bind(card,-1))
   plus_buttons[card.resource_path] = p
   minus_buttons[card.resource_path] = m
-  if card.mana_cost >= 1 and card.mana_cost <= 10:
-   var suffix := "" if card.mana_cost == 1 else "-"+str(card.mana_cost-1)
-   # Keep the source mana badge aspect ratio (117x95).
-   # 67x54 prevents the icon/number artwork from looking horizontally stretched.
-   MenuArt.image(tile,"mana num for DB/mana-badge"+suffix+".png",Rect2(176,0,67,54))
-  else: MenuArt.label(tile,MenuArt.digits(card.mana_cost),Rect2(180,0,100,54),32,Color("68dacc"))
+  MenuArt.texture(tile,preload("res://assets/ui/fixed_battle_hud/mana on.png"),Rect2(176,6,41,41))
+  MenuArt.label(tile,MenuArt.digits(card.mana_cost),Rect2(216,0,56,54),36,Color("affff4"))
   var b := TextureButton.new()
   b.texture_normal = card.front_texture
   b.ignore_texture_size = true
@@ -524,18 +526,41 @@ func _save() -> void:
  show_gallery()
 
 func _cancel_editor() -> void:
- if read_only: _close()
- elif not selected_counts.is_empty():
-  var dialog := ConfirmationDialog.new()
-  dialog.title = "بازگشت"
-  dialog.dialog_text = "تغییرات ذخیره‌نشده کنار گذاشته شود؟"
-  dialog.ok_button_text = "بله، بازگشت"
-  dialog.cancel_button_text = "ادامهٔ ویرایش"
-  add_child(dialog)
-  dialog.confirmed.connect(func(): dialog.queue_free(); show_gallery())
-  dialog.canceled.connect(dialog.queue_free)
-  dialog.popup_centered(Vector2i(560,200))
- else: show_gallery()
+ if is_instance_valid(discard_overlay):
+  _dismiss_discard()
+  return
+ if read_only:
+  _close()
+  return
+ if original_counts == selected_counts and original_name == name_edit.text:
+  show_gallery()
+  return
+ _cancel_deck_drag()
+ discard_overlay = ColorRect.new()
+ discard_overlay.name = "DiscardDeck"
+ discard_overlay.color = Color("070510cd")
+ discard_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+ MenuArt.place(discard_overlay,root_control,Rect2(0,0,2400,1080))
+ var panel := Panel.new()
+ panel.add_theme_stylebox_override("panel",BattleSkin.plate())
+ MenuArt.place(panel,discard_overlay,Rect2(757,360,886,360))
+ MenuArt.label(panel,"بازگشت به دسته‌ها",Rect2(20,23,846,90),53,BattleSkin.GOLD)
+ MenuArt.label(panel,"تغییرات ذخیره‌نشدهٔ این دسته کنار گذاشته بشه؟",Rect2(15,115,856,78),36)
+ for i in 2:
+  var button := Button.new()
+  button.name = "KeepEditing" if i == 0 else "DiscardChanges"
+  button.text = "ادامهٔ ویرایش" if i == 0 else "بله، بازگشت"
+  BattleSkin.button(button,BattleSkin.TEAL if i == 0 else BattleSkin.RED,36)
+  MenuArt.place(button,panel,Rect2(56+411*i,222,361,90))
+  button.pressed.connect(_dismiss_discard if i == 0 else _leave_editor)
+
+func _dismiss_discard() -> void:
+ discard_overlay.queue_free()
+ discard_overlay = null
+
+func _leave_editor() -> void:
+ _dismiss_discard()
+ show_gallery()
 
 func _status(text: String) -> void:
  if is_instance_valid(status_label): status_label.text = text

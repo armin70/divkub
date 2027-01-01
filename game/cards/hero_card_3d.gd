@@ -110,6 +110,7 @@ func _ready() -> void:
 	input_ray_pickable = true
 
 	if hero_hp_label != null:
+		hero_hp_label.font = preload("res://ui/menu/menu_skin.gd").FONT
 		_hero_hp_base_position = hero_hp_label.position
 		hero_hp_label.visible = false
 
@@ -379,7 +380,7 @@ func _refresh_hero_hp_visual() -> void:
 
 	# Only text changes. Scene owns font/rotation/scale/pixel size.
 	# Position is the authored Scene position plus the selected Hero offset.
-	hero_hp_label.text = str(
+	hero_hp_label.text = preload("res://ui/menu/menu_skin.gd").digits(
 		maxi(0, card_instance.hero_health)
 	)
 

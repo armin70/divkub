@@ -52,4 +52,9 @@ func run():
 		await process_frame
 		assert(not root.has_node("MetaDebugPanel"))
 	print("WINDOWS XP PASS")
+	await process_frame
+	root.get_node("DuelFX").clear_transients()
+	root.get_node("MusicManager").music_player.stop()
+	OS.delay_msec(150)
+	await process_frame
 	quit()

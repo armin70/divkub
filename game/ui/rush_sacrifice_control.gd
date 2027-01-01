@@ -400,7 +400,7 @@ func set_interaction_available(value: bool) -> void:
 func set_remaining_cards(cards: Array[CardInstance]) -> void:
 	cached_remaining_cards = cards.duplicate()
 	if remaining_cards_title != null:
-		remaining_cards_title.text = "کارت‌های باقی‌ماندهٔ من  •  %d" % cached_remaining_cards.size()
+		remaining_cards_title.text = BattleSkin.Art.digits("کارت‌های باقی‌ماندهٔ من  •  %d" % cached_remaining_cards.size())
 	if remaining_cards_panel != null and remaining_cards_panel.visible:
 		_rebuild_remaining_cards_grid()
 

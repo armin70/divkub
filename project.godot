@@ -20,6 +20,7 @@ config/icon="res://assets/branding/icongame.png"
 
 DuelFX="*res://game/vfx/duel_fx.gd"
 RPSMeta="*res://meta/meta_progression.gd"
+Season="*res://meta/season.gd"
 FixedBattleHUD="*res://game/ui/fixed_battle_hud.gd"
 MusicManager="*res://audio/music_manager.tscn"
 OnlineSession="*res://online/online_session.gd"

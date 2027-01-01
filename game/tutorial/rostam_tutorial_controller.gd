@@ -619,7 +619,8 @@ func _show_preview(mode: String, size: Vector2) -> void:
 		var extent := art * minf(size.y * 0.67 / art.y, size.x * 0.36 / art.x)
 		hero_card_large.size = extent
 		hero_card_large.position = Vector2(minf(size.x * 0.5 - extent.x * 0.5, dialogue.position.x - extent.x - 16), (size.y - extent.y) * 0.5)
-		_health.text = str(_player().hero.hero_health)
+		_health.add_theme_font_override("font",preload("res://ui/menu/menu_skin.gd").FONT)
+		_health.text = preload("res://ui/menu/menu_skin.gd").digits(_player().hero.hero_health)
 		_health.add_theme_font_size_override("font_size", int(extent.y * 0.104))
 		_health.size = extent * Vector2(0.23, 0.19)
 		# Center of the health gem in the original transparent artwork.

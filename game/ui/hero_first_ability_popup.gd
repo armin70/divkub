@@ -151,7 +151,7 @@ func _select_skill(id: String) -> void:
 	var info := ability_text(hero)
 	var title := String(info.title)
 	_description.text = String(info.description)
-	_cost.text = "توانایی اصلی  •  %d مانا" % hero.active_mana_cost
+	_cost.text = MenuArt.digits("توانایی اصلی  •  %d مانا" % hero.active_mana_cost)
 	_activate.visible = _lesson < 0 or _lesson in [39,40]
 	_activate.text = "فعال‌کردن توانایی اولیه"
 	if id != "":
@@ -159,7 +159,7 @@ func _select_skill(id: String) -> void:
 		title = Skills.NAMES_FA[id]
 		_description.text = Skills.DESCRIPTIONS_FA[id]
 		var kind := "فعال  •  %d مانا" % Skills.ACTIVE_MANA_COST if skill.active else "خودکار"
-		_cost.text = "سطح %d  •  %s" % [skill.level, kind]
+		_cost.text = MenuArt.digits("سطح %d  •  %s" % [skill.level, kind])
 		_activate.visible = skill.active and _equipped.has(id)
 		_activate.text = "فعال‌کردن مهارت"
 	_title.text = "%s  /  %s  —  %s" % [side, Skills.HERO_NAMES.get(_hero_key, hero.display_name), title]

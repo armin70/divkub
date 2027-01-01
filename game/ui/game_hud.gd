@@ -118,6 +118,7 @@ func _ready() -> void:
 	_build_dealer_notice()
 	_build_low_mana_feedback()
 
+	player_mana_label.add_theme_font_override("font",Art.FONT)
 	player_mana_visual = player_mana_panel
 
 	if player_mana_visual != null:
@@ -772,7 +773,7 @@ func refresh(
 			opponent.mana_capacity
 		]
 
-	for line in [player_score_label,opponent_score_label,opponent_mana_label]:
+	for line in [player_score_label,opponent_score_label,opponent_mana_label,player_mana_label]:
 		line.text = Art.digits(line.text)
 	end_turn_button.disabled = (
 		player.is_ready

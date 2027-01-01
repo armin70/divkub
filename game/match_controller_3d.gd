@@ -347,6 +347,7 @@ var online_opponent_is_disconnected: bool = false
 var online_desync_locked: bool = false
 var online_game_over_committed: bool = false
 # Offline rewards may only be granted once per locally played match.
+var _season_match_id := ""
 var _offline_meta_test_reward_paid: bool = false
 var online_immediate_game_over_reported: bool = false
 var online_server_event_queue: Array[Dictionary] = []
@@ -388,6 +389,7 @@ const AFRASIAB_POISON_FLY_HEIGHT: float = 0.72
 
 
 func _ready() -> void:
+	Season.apply_boards(get_parent().get_node_or_null("GROUNDS"))
 	# Apply to both main_game.tscn and the legacy main_game.scn runtime scene.
 	_isolate_board_material_instances()
 
@@ -1084,19 +1086,21 @@ func _show_shield(view: Node3D, count: int, animate: bool) -> void:
 func _hero_contact(act: BattleAct, left_view: Node3D, left_hp: Label3D, right_hp: Label3D) -> void:
 	if act.resolved or not is_instance_valid(left_hp) or not is_instance_valid(right_hp):
 		return
+	var attacker_hp := act.attacker.hero_health
+	var defender_hp := act.defender.hero_health
 	engine.apply_contact(act)
 	for hp: Label3D in [left_hp,right_hp]:
 		var from_left := hp == left_hp
 		var is_attacker: bool = (left_view.get("card_instance") == act.attacker) == from_left
 		var hero := act.attacker if is_attacker else act.defender
-		var lost := int(hp.text) - hero.hero_health
-		hp.text = str(hero.hero_health)
+		var lost := (attacker_hp if is_attacker else defender_hp) - hero.hero_health
+		hp.text = GameHUD.Art.digits(hero.hero_health)
 		_shown_hp[hero.instance_id] = hero.hero_health
 		var blocked := hero == act.shield_target and act.contacts <= act.reserved_blocks
 		var badge := hp.get_node_or_null("ClashShield") as Label3D
 		if badge:
 			badge.visible = hero.shield_count > 0
-			badge.text = str(hero.shield_count)
+			badge.text = GameHUD.Art.digits(hero.shield_count)
 		if lost > 0 or blocked:
 			var tint := BoardFX.ICE if blocked else BoardFX.RED
 			var p := hp.get_parent_node_3d().global_position
@@ -1555,7 +1559,8 @@ func _play_afrasiab_poison_insert_feedback(
 	trigger_label.no_depth_test = true
 	trigger_label.font_size = 38
 	trigger_label.outline_size = 10
-	trigger_label.text = "POISON TRAP TRIGGERED!"
+	trigger_label.font = GameHUD.Art.FONT
+	trigger_label.text = "تلهٔ سم فعال شد"
 	trigger_root.add_child(trigger_label)
 
 	var trigger_tween := create_tween()
@@ -1605,7 +1610,8 @@ func _play_afrasiab_poison_insert_feedback(
 	pile_label.no_depth_test = true
 	pile_label.font_size = 38
 	pile_label.outline_size = 10
-	pile_label.text = "+%d POISON\nDRAW PILE" % poison_cards.size()
+	pile_label.font = GameHUD.Art.FONT
+	pile_label.text = GameHUD.Art.digits("+%d سم\nدستهٔ کشیدن" % poison_cards.size())
 	pile_fx.add_child(pile_label)
 
 	var pile_tween := create_tween()
@@ -3036,6 +3042,7 @@ func _clear_deck_choice_cards() -> void:
 func _start_match_with_selected_deck(
 	selected_deck: DeckDefinition
 ) -> void:
+	_season_match_id = "bot:%d:%d" % [int(Time.get_unix_time_from_system()*1000000),Time.get_ticks_usec()]
 	var match_rules: MatchRules = rules
 	var match_player_one_deck: DeckDefinition = selected_deck
 	var match_player_two_deck: DeckDefinition = player_two_deck
@@ -8870,7 +8877,7 @@ func _clash_overlay(sprite: Sprite3D, view: Node3D, act: BattleAct) -> Node3D:
 		var ratio := sprite.pixel_size / art.pixel_size
 		var art_to_clash := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * ratio), Vector3.ZERO)
 		label.transform = art_to_clash * art.global_transform.affine_inverse() * hp.global_transform
-		label.text = str(maxi(0, card.hero_health))
+		label.text = GameHUD.Art.digits(maxi(0, card.hero_health))
 		label.no_depth_test = true
 		label.render_priority = 12
 		label.outline_render_priority = 11
@@ -8878,13 +8885,14 @@ func _clash_overlay(sprite: Sprite3D, view: Node3D, act: BattleAct) -> Node3D:
 		if card.shield_count > 0:
 			var count := Label3D.new()
 			count.name = "ClashShield"
+			count.font = GameHUD.Art.FONT
 			count.font_size = 86
 			count.outline_size = 18
 			count.no_depth_test = true
 			count.render_priority = 14
 			count.outline_render_priority = 13
 			count.modulate = BoardFX.ICE
-			count.text = str(card.shield_count)
+			count.text = GameHUD.Art.digits(card.shield_count)
 			label.add_child(count)
 			count.position = Vector3(-0.91,0,0.05)
 		return label
@@ -9628,6 +9636,13 @@ func _finish_game() -> void:
 		not state.rush_mode_enabled
 	)
 
+	# Local preview progress, separate from the online wallet and hero progression.
+	if not tutorial_enabled and (not online_mode or online_game_over_committed):
+		var receipt := String(online_match_payload.get("match_id","")) if online_mode else _season_match_id
+		var points := Season.complete_match(receipt,local_won,is_draw)
+		if points > 0:
+			hud.score_label.text += GameHUD.Art.digits("\nبتل‌پس   +%d امتیاز" % points)
+
 	# Offline AI/tutorial never grants PvP economy rewards. Online rewards are
 	# applied ONLY after the server's authoritative game_over_commit and once
 	# per server match_id, including after reconnects or duplicate callbacks.
@@ -9648,7 +9663,7 @@ func _finish_game() -> void:
 				reward_message += " | +%d Champion XP (%s)" % [
 					int(reward.get("champion_xp", 0)), hero_key.capitalize()
 				]
-			hud.score_label.text += "\n\n" + reward_message
+			hud.score_label.text += "\n\n" + GameHUD.Art.digits(reward_message)
 
 	# Test-only offline economy. Tutorial is excluded and Rush gets gold only.
 	# A persistent per-match guard prevents duplicate rewards if _finish_game()
@@ -9676,7 +9691,7 @@ func _finish_game() -> void:
 				test_reward_text += " | +%d XP (%s)" % [
 					int(offline_reward.get("champion_xp", 0)), offline_hero_key.capitalize()
 				]
-			hud.score_label.text += "\n\n" + test_reward_text
+			hud.score_label.text += "\n\n" + GameHUD.Art.digits(test_reward_text)
 
 	if is_draw:
 		print(

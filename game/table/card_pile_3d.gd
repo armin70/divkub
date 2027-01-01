@@ -37,6 +37,7 @@ var layer_height: float = 0.018
 
 
 func _ready() -> void:
+	count_label.font = preload("res://ui/menu/menu_skin.gd").FONT
 	_refresh_name()
 	set_card_count(0)
 
@@ -72,7 +73,7 @@ func set_card_count(
 ) -> void:
 	card_count = maxi(card_count, 0)
 
-	count_label.text = str(card_count)
+	count_label.text = preload("res://ui/menu/menu_skin.gd").digits(card_count)
 
 	if card_count == 0:
 		stack_mesh.visible = false

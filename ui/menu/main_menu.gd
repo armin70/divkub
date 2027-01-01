@@ -2,6 +2,8 @@ extends CanvasLayer
 
 const MenuArt = preload("res://ui/menu/menu_skin.gd")
 const DeckScreen = preload("res://game/deck_builder/deck_selection_screen.gd")
+const SeasonView = preload("res://ui/menu/season_view.gd")
+var season_view: Control
 const MetaScreen = preload("res://ui/menu/meta_progression_view.gd")
 
 # One-time tutorial state is saved per player device/profile in user://
@@ -87,7 +89,7 @@ func _process(_delta: float) -> void:
 	if now == _energy_display_last_second:
 		return
 	_energy_display_last_second = now
-	_energy_display.text = "%d/%d  %s" % [RPSMeta.get_energy(), RPSMeta.ENERGY_MAX, RPSMeta.get_energy_countdown()]
+	_energy_display.text = MenuArt.digits("%d/%d  %s" % [RPSMeta.get_energy(), RPSMeta.ENERGY_MAX, RPSMeta.get_energy_countdown()])
 
 func _on_meta_changed() -> void:
 	if is_instance_valid(_gold_display):
@@ -103,7 +105,8 @@ func _exit_tree() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not transitioning:
-		if is_instance_valid(notice): notice.queue_free(); notice = null
+		if is_instance_valid(season_view) and season_view.back(): pass
+		elif is_instance_valid(notice): notice.queue_free(); notice = null
 		elif not is_instance_valid(deck_screen) or not deck_screen.editing: select_page("home")
 		get_viewport().set_input_as_handled()
 
@@ -121,7 +124,7 @@ func _build_toolbar() -> void:
 	MenuArt.button(root_control,"Group 34/Default.png","Group 34/highlighted.png","Group 34/pressed.png",Rect2(55,15,90,90),_settings).tooltip_text = "تنظیمات"
 	MenuArt.button(root_control,"bell/Default.png","bell/highlighted.png","bell/pressed.png",Rect2(180,15,58,91),_message.bind("اعلان‌ها","اعلان تازه‌ای ندارید."))
 	MenuArt.button(root_control,"notificationbird/Default.png","notificationbird/highlited.png","notificationbird/pressed.png",Rect2(275,19,130,91),_message.bind("پیام‌ها","پیام تازه‌ای ندارید."))
-	# Gems are intentionally not connected: Shop is outside this milestone.
+	# Demo credits are independent of gold and gems.
 	MenuArt.label(root_control,MenuArt.digits(0),Rect2(511,15,97,90),52,Color("982aff"))
 	_gold_display = MenuArt.label(root_control,MenuArt.digits(RPSMeta.get_gold()),Rect2(778,15,106,90),52,Color("ffd33e"))
 	_energy_display = MenuArt.label(root_control,"",Rect2(1030,28,465,65),32,Color("6ee1d4"))
@@ -172,8 +175,7 @@ func select_page(id: String) -> void:
 			sub_tween.tween_property(submenu,"modulate:a",1.0,0.18)
 			sub_tween.tween_property(submenu,"position:x",1893.0,0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else:
-		if id == "shop": _empty_page("دکان","فروشگاه در این مرحله پیاده‌سازی نشده است.")
-		elif id == "rewards": _empty_page("پاداش‌ها", "بخش پاداش‌ها جدا از پیشرفت قهرمان‌هاست.")
+		if id in ["shop","rewards"]: _season(id)
 	if id == "collection": _section("decks")
 
 func _build_profile(big: bool) -> void:
@@ -211,9 +213,9 @@ func _build_profile(big: bool) -> void:
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	var text_width: float = w - portrait_width - 12.0
 	MenuArt.label(profile, String(names.get(hero_key, hero_key)), Rect2(5, 0, text_width, 51 if big else 35), 45 if big else 24, Color("ffecc6"))
-	MenuArt.label(profile, "LV %d / %d" % [int(info["level"]), RPSMeta.MAX_CHAMPION_LEVEL], Rect2(10, 56 if big else 36, text_width, 52 if big else 25), 38 if big else 21, Color("9ee9e0"))
+	MenuArt.label(profile, MenuArt.digits("سطح %d / %d" % [int(info["level"]), RPSMeta.MAX_CHAMPION_LEVEL]), Rect2(10, 56 if big else 36, text_width, 52 if big else 25), 38 if big else 21, Color("9ee9e0"))
 	var progress_text: String = "MAX LEVEL" if int(info["required_xp"]) == 0 else "%d / %d XP" % [int(info["current_xp"]), int(info["required_xp"])]
-	MenuArt.label(profile, progress_text, Rect2(10, 125 if big else 65, text_width, 43 if big else 23), 29 if big else 17)
+	MenuArt.label(profile, MenuArt.digits(progress_text), Rect2(10, 125 if big else 65, text_width, 43 if big else 23), 29 if big else 17)
 	var ratio: float = 1.0 if int(info["required_xp"]) == 0 else float(info["current_xp"]) / float(info["required_xp"])
 	var track := ColorRect.new()
 	track.color = Color("554456")
@@ -310,9 +312,13 @@ func _section(id: String) -> void:
 			# a portrait opens that hero's Level Progression page.
 			_open_meta_progression()
 		"boards":
-			MenuArt.texture(content,load("res://assets/main_land/Land2.5D_V1.1.png"),Rect2(270,240,1390,620))
-			MenuArt.label(content,"زمین فعلی نبرد",Rect2(600,875,700,75),45)
+			_season("boards")
 		"emotes": _empty_page("ادا و اشاره","این بخش هنوز فعال نشده است.")
+
+func _season(page: String) -> void:
+	season_view = SeasonView.new()
+	content.add_child(season_view)
+	season_view.show_page(self,page)
 
 func _open_meta_progression() -> void:
 	# The Meta screen includes its own illustrated Collection sidebar and

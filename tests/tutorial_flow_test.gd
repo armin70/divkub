@@ -47,7 +47,7 @@ func run():
 		if t.hero_card_large.visible:
 			assert(t.dim.color.a >= 0.8 and not t.hero_card_large.get_rect().intersects(t.dialogue.get_rect()))
 		if i in [15,17,30]:
-			assert(c._get_mana_pool().remaining.text == str(player.current_mana))
+			assert(c._get_mana_pool().remaining.text == load("res://ui/menu/menu_skin.gd").digits(player.current_mana))
 		if t._frames[i].has("focus"): assert(t.focus_a.visible, "Missing focus at frame %s" % i)
 		var tip := Vector2.ZERO
 		if t._frames[i].get("pointer",false):
@@ -140,7 +140,7 @@ func run():
 			assert(player.energy_points == 0 and t._bot().hero.hero_health == hp-1)
 			await create_timer(1.6).timeout
 			assert(t.frame_index==27 and t.visible)
-			assert(c.card_views[t._bot().hero.instance_id].hero_hp_label.text == str(hp-1))
+			assert(c.card_views[t._bot().hero.instance_id].hero_hp_label.text == load("res://ui/menu/menu_skin.gd").digits(hp-1))
 		if i < 48 and t.frame_index == i:
 			var turn = c.state.turn_number
 			assert(t.bubble_click.is_visible_in_tree() and t.bubble_click.text == "بعدی")

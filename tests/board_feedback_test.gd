@@ -32,7 +32,7 @@ func run() -> void:
 	place.hide_drop_highlight()
 	c._land(view)
 	c._show_shield(view,2,true)
-	assert(view.shield_badge.visible and view.shield_count_label.text == "2")
+	assert(view.shield_badge.visible and view.shield_count_label.text == "۲")
 	c._show_shield(view,0,true)
 	assert(not view.shield_badge.visible)
 	player.score = 999
@@ -82,7 +82,7 @@ func check_hero_clash(c) -> void:
 			await c._animate_player_clash(act)
 			assert(act.contacts == 2)
 			assert(t.shield_count == 0 and t.hero_health == hp-1)
-			assert(c.card_views[t.instance_id].hero_hp_label.text == str(hp-1))
+			assert(c.card_views[t.instance_id].hero_hp_label.text == load("res://ui/menu/menu_skin.gd").digits(hp-1))
 			c._apply_battle_act_network_safe(act)
 			assert(t.hero_health == hp-1)
 	assert(found)
