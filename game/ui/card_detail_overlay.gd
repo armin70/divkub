@@ -135,6 +135,7 @@ func show_card(
 
 	_card_image.texture = _current_texture
 	visible = true
+	DuelFX.sound("inspect")
 	_update_image_size()
 
 	modulate.a = 0.0
@@ -155,6 +156,7 @@ func hide_overlay() -> void:
 
 	visible = false
 	_current_texture = null
+	DuelFX.sound("close")
 	_card_image.texture = null
 	closed.emit()
 

@@ -77,6 +77,7 @@ func show_hero(card: CardInstance, card_view: Node3D) -> void:
 	_panel.hide()
 	_hint.show()
 	visible = true
+	DuelFX.sound("inspect")
 	_layout()
 	_notify_tutorial("notify_hero_ability_opened")
 
@@ -140,6 +141,7 @@ func _select_skill(id: String) -> void:
 		return
 	_selected_id = id
 	_panel.show()
+	DuelFX.sound("tap")
 	_hint.hide()
 	_layout()
 	for key in _buttons:
@@ -253,6 +255,7 @@ func _dismiss_free_inspection() -> void:
 		hide_popup()
 
 func hide_popup() -> void:
+	if visible: DuelFX.sound("close")
 	if visible and _lesson in [10,11] and _panel.visible and is_instance_valid(_tutorial) and _tutorial.frame_index == 11:
 		_notify_tutorial("notify_hero_details_closed")
 	visible = false

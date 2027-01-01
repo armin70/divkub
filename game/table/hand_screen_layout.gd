@@ -82,9 +82,11 @@ func _input(event: InputEvent) -> void:
 	if not _opened:
 		if _my_hand_rect.has_point(click):
 			_opened = true
+			DuelFX.play("deal", click)
 			get_viewport().set_input_as_handled()
 	elif not _my_hand_rect.has_point(click):
 		_opened = false
+		DuelFX.play("discard", _my_hand_rect.get_center())
 		# Board and HUD clicks must keep their own behavior.
 
 

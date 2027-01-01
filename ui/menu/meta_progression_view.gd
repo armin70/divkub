@@ -495,6 +495,7 @@ func _select_hero(key: String) -> void:
 		return
 	_hero_key = key
 	RPSMeta.select_champion(key)
+	DuelFX.play("hero", get_viewport().get_visible_rect().size * Vector2(0.19,0.46))
 	_preview_level = int(RPSMeta.get_champion_progress(key)["level"])
 	_focused_skill_id = ""
 	_notice = ""
@@ -527,6 +528,7 @@ func _go_skills() -> void:
 	refresh()
 
 func _on_skill_clicked(id: String) -> void:
+	DuelFX.sound("inspect")
 	_focused_skill_id = id
 	_notice = ""
 	refresh()
@@ -735,6 +737,7 @@ func _attempt_add_to_slot(id: String, slot: int) -> void:
 		_show_error("این قدرت به‌دلیل سطح یا ظرفیت قابل تجهیز نیست.")
 		return
 	_notice = "مهارت انتخاب و ذخیره شد."
+	DuelFX.play("rare", get_viewport().get_visible_rect().size * Vector2(0.19,0.30))
 	refresh()
 
 func _request_unequip(slot: int) -> void:
@@ -804,6 +807,7 @@ func _commit_replacement(hero_key: String, old_id: String, new_id: String) -> vo
 	if RPSMeta.replace_champion_loadout_skill(hero_key, old_id, new_id):
 		_focused_skill_id = new_id
 		_notice = "قدرت با موفقیت جایگزین شد."
+		DuelFX.play("replace", get_viewport().get_visible_rect().size * Vector2(0.19,0.30))
 		refresh()
 	else:
 		_show_error("شرایط سطح یا ناچ تغییر کرده؛ جایگزینی انجام نشد.")

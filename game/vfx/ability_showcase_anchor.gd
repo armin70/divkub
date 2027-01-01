@@ -309,6 +309,7 @@ func _show_visual_copy(item: Dictionary) -> void:
 	if show_real_vfx and effect != null and effect.scene != null:
 		effect_viewport = SubViewport.new()
 		effect_viewport.name = "ShowcaseVFXViewport"
+		effect_viewport.set_meta("duel_center", target_center)
 		effect_viewport.size = Vector2i(512, 768)
 		effect_viewport.transparent_bg = true
 		effect_viewport.own_world_3d = true

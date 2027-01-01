@@ -55,7 +55,9 @@ static func button(parent: Node, normal: String, hover: String, pressed: String,
  n.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
  n.focus_mode = Control.FOCUS_ALL
  place(n, parent, rect)
- if action.is_valid(): n.pressed.connect(action)
+ if action.is_valid():
+  n.pressed.connect(_button_feedback.bind(n))
+  n.pressed.connect(action)
  return n
 
 static func style(color: Color, border: Color = Color(0.52,0.43,0.25), radius: int = 18) -> StyleBoxFlat:
@@ -77,8 +79,13 @@ static func text_button(parent: Node, text: String, rect: Rect2, action: Callabl
  n.add_theme_stylebox_override("focus", style(Color(0,0,0,0), Color("52d7d8")))
  n.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
  place(n,parent,rect)
- if action.is_valid(): n.pressed.connect(action)
+ if action.is_valid():
+  n.pressed.connect(_button_feedback.bind(n))
+  n.pressed.connect(action)
  return n
+
+static func _button_feedback(button: BaseButton) -> void:
+ DuelFX.play("tap", button.get_global_rect().get_center())
 
 static func clear(parent: Node) -> void:
  for child in parent.get_children():

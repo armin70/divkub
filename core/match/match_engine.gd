@@ -3085,13 +3085,17 @@ func _meta_modify_battle_side(act: BattleAct, card: CardInstance, owner_id: int,
 	var bonus: int = 0
 	if _meta_has(player, "legendary_pahlevoon") and player.hero.hero_health == 1:
 		bonus += META_SKILLS.LEGENDARY_POINTS
+		meta_skill_triggered.emit(owner_id, "legendary_pahlevoon", "+%d" % META_SKILLS.LEGENDARY_POINTS)
 	if card == player.hero:
 		if _meta_has(player, "palangi_armor") and card.is_hero_sleeping(state.turn_number) and outcome == BattleAct.Outcome.LOSS:
 			bonus += META_SKILLS.PALANGI_POINTS
+			meta_skill_triggered.emit(owner_id, "palangi_armor", "+%d" % META_SKILLS.PALANGI_POINTS)
 		if _meta_has(player, "vakandan_stone") and shield_blocked:
 			bonus += META_SKILLS.VAKANDAN_POINTS
+			meta_skill_triggered.emit(owner_id, "vakandan_stone", "+%d" % META_SKILLS.VAKANDAN_POINTS)
 		if _meta_has(player, "patience") and card.is_hero_rooted(state.turn_number) and outcome != BattleAct.Outcome.WIN:
 			bonus += META_SKILLS.PATIENCE_POINTS
+			meta_skill_triggered.emit(owner_id, "patience", "+%d" % META_SKILLS.PATIENCE_POINTS)
 		# Poison Dagger: when a Hero wins a direct Hero duel, it does not
 		# deal direct HP damage. Poison arrives in the next turn's hand.
 		if _meta_has(player, "poison_dagger") and act.type == BattleAct.Type.PLAYER_VS_PLAYER and outcome == BattleAct.Outcome.WIN and int(player.meta_flags.get("poison_dagger_turn", -1)) == state.turn_number:

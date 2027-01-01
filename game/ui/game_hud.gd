@@ -310,6 +310,8 @@ func _layout_low_mana_feedback() -> void:
 
 func show_low_mana_feedback() -> void:
 	_layout_low_mana_feedback()
+	if low_mana_toast:
+		DuelFX.play("empty", low_mana_toast.get_global_rect().get_center())
 
 	if low_mana_toast_tween != null:
 		if low_mana_toast_tween.is_valid():
@@ -757,6 +759,8 @@ func show_game_over(
 	rush_mode: bool = false,
 	hero_mode: bool = false
 ) -> void:
+	var ending := "draw" if is_draw else ("victory" if local_won else "defeat")
+	DuelFX.play(ending, get_viewport().get_visible_rect().size * Vector2(0.5,0.38))
 	if is_draw:
 		result_label.text = "DRAW"
 	elif local_won:

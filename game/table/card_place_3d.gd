@@ -45,6 +45,7 @@ func _set_highlight_material(kind: HighlightKind) -> void:
 		invalid_flash_tween.kill()
 	glow.set_shader_parameter("tint", [Color("27dfeb"), Color("ffb52b"), Color("ff454f")][kind])
 	glow.set_shader_parameter("opacity", 1.0)
+	glow.set_shader_parameter("exaggerated", get_node("/root/DuelFX").exaggerated)
 
 
 func show_drop_highlight(

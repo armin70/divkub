@@ -47,6 +47,15 @@ func _draw() -> void:
 				var v := maxf(0,u-j*0.024)
 				var trail := start.bezier_interpolate(mid,mid,end,v)
 				draw_circle(trail, (11-j)*unit, Color(GOLD,0.32-j*0.028),true,-1,true)
+			if DuelFX.exaggerated:
+				for side in [-1,1]:
+					var ribbon := PackedVector2Array()
+					for k in 15:
+						var v := maxf(0, u-0.017*k)
+						var offset: Vector2 = Vector2.RIGHT * side * sin(v*TAU*3) * sin(PI*k/15)*42*unit
+						ribbon.append(start.bezier_interpolate(mid,mid,end,v) + offset)
+					draw_polyline(ribbon, Color(GOLD,0.42), 8*unit, true)
+					draw_polyline(ribbon, Color.WHITE, 2*unit, true)
 			draw_circle(head,7*unit,Color.WHITE,true,-1,true)
 			draw_set_transform(head,0,Vector2.ONE*unit)
 			_text(e.caption,Vector2(0,-14),GOLD,23)

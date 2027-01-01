@@ -96,4 +96,9 @@ func run() -> void:
  paused = false
  current_scene.queue_free()
  await tick()
+ root.get_node("DuelFX").clear_transients()
+ root.get_node("MusicManager").music_player.stop()
+ # The audio mixer runs on wall time even with --fixed-fps.
+ OS.delay_msec(100)
+ await process_frame
  quit(failures)

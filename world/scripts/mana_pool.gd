@@ -213,6 +213,7 @@ func _fly_one_mana(
 
 	var target_mana: ManaOrb3D = \
 		mana_icons[target_index]
+	DuelFX.world("mana", target_mana.global_position)
 
 	# اگر هنوز Scene افکت نساختی،
 	# سیستم همچنان کار می‌کند و فقط مانا خالی می‌شود.

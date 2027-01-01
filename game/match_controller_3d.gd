@@ -1028,6 +1028,7 @@ func _land(view: Node3D) -> void:
 	if card == null or card.definition == null:
 		return
 	var tier := 2 if card.is_hero() else int(card.definition.behavior != null or card.definition.placed_vfx != null)
+	DuelFX.world(["land","rare","hero"][tier], view.global_position)
 	_board_fx().emit("land",view.global_position,[BoardFX.ICE,Color("d998ff"),BoardFX.GOLD][tier],0.36+0.09*tier,str(tier))
 
 func _active_bull() -> Node3D:
@@ -1045,12 +1046,14 @@ func _result(card: CardInstance, outcome: int, gained: int) -> void:
 	var fx := _board_fx()
 	var point := view.global_position
 	fx.emit("result",point,[BoardFX.MINT,BoardFX.ICE,BoardFX.RED][outcome],0.71,["✓","=","×"][outcome])
+	DuelFX.world(["win","tie","lose"][outcome], point)
 	if gained <= 0 or state.rush_mode_enabled or card.owner_id != local_player_id:
 		return
 	var button := _active_bull()
 	if button and button.has_method("queue_charge"):
 		var icon := button.get_node("active") as Node3D
 		button.queue_charge(gained,0.58)
+		DuelFX.world("flight", point)
 		fx.emit("fly",point,BoardFX.GOLD,0.50,"+%d" % gained,icon,0.08)
 
 func _show_health(view: Node3D, hero: CardInstance) -> void:
@@ -1065,6 +1068,7 @@ func _show_health(view: Node3D, hero: CardInstance) -> void:
 	var label := view.get_node_or_null("HeroHPLabel") as Label3D
 	if label:
 		fx.emit("delta",label.global_position,BoardFX.RED,0.91,"-%d" % lost)
+		DuelFX.world("damage", label.global_position)
 		var tween := label.create_tween()
 		tween.tween_property(label,"modulate",Color.WHITE,0.47).from(BoardFX.RED)
 		tween.parallel().tween_property(label,"scale",Vector3.ONE,0.41).from(Vector3.ONE*1.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1075,6 +1079,7 @@ func _show_shield(view: Node3D, count: int, animate: bool) -> void:
 	if animate and diff and view.is_visible_in_tree() and view.get("is_face_up"):
 		var p := view.global_position + camera_3d.global_basis.x * -0.53
 		_board_fx().emit("delta",p,BoardFX.ICE,0.82,"%+d" % diff)
+		DuelFX.world("shield" if diff > 0 else "break", p)
 
 func _hero_contact(act: BattleAct, left_view: Node3D, left_hp: Label3D, right_hp: Label3D) -> void:
 	if act.resolved or not is_instance_valid(left_hp) or not is_instance_valid(right_hp):
@@ -1096,6 +1101,7 @@ func _hero_contact(act: BattleAct, left_view: Node3D, left_hp: Label3D, right_hp
 			var tint := BoardFX.ICE if blocked else BoardFX.RED
 			var p := hp.get_parent_node_3d().global_position
 			_board_fx().emit("delta",p,tint,0.74,"-1")
+			DuelFX.world("break" if blocked else "damage", p)
 			var pulse := hp.create_tween()
 			pulse.tween_property(hp,"modulate",Color.WHITE,0.34).from(tint)
 			var real_view := card_views.get(hero.instance_id) as Node3D
@@ -1322,7 +1328,14 @@ func _on_hero_active_power_requested() -> void:
 func _on_meta_skill_triggered(player_id: int, skill_id: String, detail: String) -> void:
 	print("META SKILL | player=", player_id, " | ", skill_id, " | ", detail)
 	if player_id == local_player_id and is_instance_valid(hero_power_control):
-		hero_power_control.show_meta_feedback(skill_id.replace("_", " ") + ": " + detail)
+		# Passive score bonuses already appear in the result. Keep the HUD clear.
+		if skill_id not in ["legendary_pahlevoon", "palangi_armor", "vakandan_stone", "patience"]:
+			hero_power_control.show_meta_feedback(skill_id.replace("_", " ") + ": " + detail)
+		var player := state.get_player(player_id)
+		if player and player.hero:
+			var view := card_views.get(player.hero.instance_id) as Node3D
+			if is_instance_valid(view) and view.is_visible_in_tree() and view.get("is_face_up"):
+				DuelFX.skill(skill_id, view)
 
 func _on_meta_skill_requested(skill_id: String) -> void:
 	if interaction_locked or is_showcasing_ability() or engine == null:
@@ -1464,6 +1477,7 @@ func _combat_flash(style: int, point: Vector3, anchor: Node3D = null) -> float:
 	var fx := Flourish.new()
 	layer.add_child(fx)
 	fx.start(style, point, anchor)
+	DuelFX.world(["fury","ward","venom","hit","clash"][style], point, anchor)
 	return fx.duration
 
 
@@ -1882,6 +1896,7 @@ func _present_local_rush_transform(
 	)
 	if target_view != null and is_instance_valid(target_view):
 		target_view.refresh_gesture_override_label()
+		DuelFX.world("replace", target_view.global_position)
 
 	var removed_view: Variant = card_views.get(
 		removed_card.instance_id,
@@ -5055,6 +5070,7 @@ func _start_card_drag(
 		card_view.stop_deal()
 	dragged_card = card_view
 	pointer_start_position = screen_position
+	_last_fx_place = null
 	pointer_has_dragged = false
 
 	if tutorial_controller != null and tutorial_controller.is_active():
@@ -5381,6 +5397,7 @@ func _update_pointer_drag(
 			return
 
 		pointer_has_dragged = true
+		DuelFX.play("pick", screen_position)
 
 	_move_dragged_card(
 		screen_position
@@ -5616,6 +5633,8 @@ func _animate_low_mana_reject(
 	)
 
 
+var _last_fx_place: CardPlace3D
+
 func _move_dragged_card(
 	screen_position: Vector2
 ) -> void:
@@ -5628,6 +5647,8 @@ func _move_dragged_card(
 
 	dragged_card.global_position = intersection
 	_update_drop_highlight(screen_position)
+	if highlighted_drop_place == null:
+		_last_fx_place = null
 
 func _finish_card_drag(
 	screen_position: Vector2
@@ -6506,6 +6527,9 @@ func _show_drop_highlight_for_place(
 		highlight_kind
 	)
 	highlighted_drop_place = target_place
+	if _last_fx_place != target_place:
+		_last_fx_place = target_place
+		DuelFX.world(["slot","replace","empty"][highlight_kind], preview_transform.origin)
 	return true
 
 
@@ -7052,6 +7076,7 @@ func _find_disabler_source_for_target(
 
 func _start_animated_combat() -> void:
 	interaction_locked = true
+	DuelFX.play("turn", get_viewport().get_visible_rect().size * Vector2(0.5, 0.19))
 
 	await _play_collector_vfx_before_combat()
 
@@ -9865,6 +9890,7 @@ func _ability_showcase_enter(card_view: Card3D) -> Dictionary:
 			if card_view.card_instance != null and card_view.card_instance.definition != null else '(unknown)',
 			' | face_up=', card_view.is_face_up,
 			' | from=', card_view.global_position)
+	DuelFX.world("inspect", card_view.global_position, card_view)
 	var target_pose: Transform3D = _ability_showcase_destination()
 	# Never unhide private / hidden opponent cards.
 	var movement: Tween = create_tween()
@@ -9881,6 +9907,7 @@ func _ability_showcase_exit(card_view: Card3D, snapshot: Dictionary) -> void:
 	if not bool(snapshot.get('acquired', false)):
 		return
 	if is_instance_valid(card_view) and card_view.is_inside_tree():
+		DuelFX.world("close", card_view.global_position, card_view)
 		var restore: Tween = create_tween()
 		restore.tween_property(
 			card_view, 'global_transform',

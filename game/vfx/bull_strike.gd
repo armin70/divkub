@@ -12,11 +12,14 @@ func launch(start: Vector2, end: Vector2, icon: Texture2D) -> void:
 	source = start
 	target = end
 	emblem = icon
+	DuelFX.play("launch", source)
 
 func _process(delta: float) -> void:
 	var previous := time
 	time += delta
-	if previous < CONTACT and time >= CONTACT: impact.emit()
+	if previous < CONTACT and time >= CONTACT:
+		DuelFX.play("strike", target)
+		impact.emit()
 	if time >= 1.32:
 		set_process(false)
 		finished.emit()

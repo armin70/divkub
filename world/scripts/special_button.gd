@@ -83,16 +83,21 @@ func _process(delta: float) -> void:
 		if _flights[i].x <= _clock:
 			_flights.remove_at(i)
 			_pulse = 1.0
+			DuelFX.world("charge", active_visual.global_position)
 		else:
 			pending += _flights[i].y
 	var capacity := float(MatchEngine.MAX_ENERGY_POINTS)
 	var target := clampf((player.energy_points-pending)/capacity,0,1)
+	var was_full := _shown >= 0.999
 	_shown = move_toward(_shown,target,delta*1.65) if target > _shown else target
 	var full := _shown >= 0.999
 	_set_visual_state(_shown,full)
+	if full and not was_full:
+		DuelFX.world("ready", active_visual.global_position)
 	_pulse = maxf(0,_pulse-delta*2.6)
 	var wave := 0.5+0.5*sin(_clock*4.2)
-	active_visual.scale = _base_scale*(1.0+0.065*wave+0.15*_pulse)
+	var intensity := 1.85 if DuelFX.exaggerated else 1.0
+	active_visual.scale = _base_scale*(1.0+(0.065*wave+0.15*_pulse)*intensity)
 	active_visual.modulate = Color(1.0+wave*0.48,1.0+wave*0.32,1.0,1)
 	deactive_visual.modulate = Color(1.0+_pulse,1.0+_pulse*0.7,1,1)
 	_set_button_enabled((full or controller.tutorial_enabled) and controller.engine.can_use_special_attack(local_player_id) and not controller.interaction_locked)

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never;
 uniform vec4 tint : source_color;
+uniform bool exaggerated = false;
 uniform float opacity = 1.0;
 void fragment(){
 	vec2 p = abs((UV - 0.5) * vec2(1.8, 2.6));
@@ -14,4 +15,11 @@ void fragment(){
 	float wash = 0.055*(1.0-smoothstep(-0.04,0.0,d));
 	ALBEDO = mix(tint.rgb, vec3(1.0), rim*(0.21+0.55*corner));
 	ALPHA = opacity*min(1.0,wash + halo*0.31 + rim*(0.47+0.24*pulse+corner) + echo*0.77);
+	if (exaggerated) {
+		float angle = atan(UV.y - 0.5, UV.x - 0.5);
+		float chase = pow(0.5 + 0.5*cos(angle*4.0 - TIME*7.0), 6.0);
+		float inner = exp(-abs(d + 0.12 + pulse*0.06)*44.0);
+		ALBEDO += tint.rgb*(chase + corner*0.6) + vec3(0.48)*inner;
+		ALPHA = min(1.0, ALPHA + opacity*(halo*chase + inner*0.65 + wash*1.6));
+	}
 }

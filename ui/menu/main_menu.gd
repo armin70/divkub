@@ -386,11 +386,64 @@ func _message(title: String, text: String) -> void:
 	MenuArt.text_button(panel,"بستن",Rect2(440,350,320,80),func(): veil.queue_free(); notice = null)
 
 func _settings() -> void:
-	_message("تنظیمات","موسیقی بازی")
+	if is_instance_valid(notice):
+		notice.queue_free()
+	var veil := ColorRect.new()
+	veil.color = Color("05040ce0")
+	MenuArt.place(veil, root_control, Rect2(0,0,2400,1080))
+	notice = veil
+	var panel := Panel.new()
+	panel.name = "Settings"
+	panel.add_theme_stylebox_override("panel", MenuArt.style(Color("211f32"), Color("d0a958"), 32))
+	MenuArt.place(panel, veil, Rect2(630,146,1140,788))
+	MenuArt.label(panel,"تنظیمات",Rect2(40,28,1060,85),56,Color("ffdb88"))
 	var music := get_node_or_null("/root/MusicManager")
-	if music == null: return
-	var b := MenuArt.text_button(notice,"پخش موسیقی" if music.is_music_paused() else "قطع موسیقی",Rect2(955,525,490,75),Callable())
-	b.pressed.connect(func():
-		if music.is_music_paused(): music.resume_music()
-		else: music.pause_music()
-		b.text = "پخش موسیقی" if music.is_music_paused() else "قطع موسیقی")
+	var rows := [
+		["Exaggerated", "جلوه‌های اغراق‌آمیز", "درخشش، موج ضربه و ذرات بیشتر", DuelFX.exaggerated],
+		["Sound", "صدای افکت‌ها", "کارت‌ها، قدرت‌ها و دکمه‌ها", DuelFX.sound_enabled],
+		["Music", "موسیقی", "موسیقی منو و میدان نبرد", music != null and not music.is_music_paused()]
+	]
+	var preview := MenuArt.text_button(panel, "پیش‌نمایش", Rect2(130,645,410,90), Callable())
+	preview.name = "Preview"
+	preview.disabled = not DuelFX.exaggerated
+	preview.add_theme_stylebox_override("disabled", MenuArt.style(Color("191824"), Color("393543")))
+	preview.set_meta("index", 0)
+	preview.pressed.connect(func():
+		var examples := ["fury","ward","venom","clash","strike","victory"]
+		var index: int = preview.get_meta("index")
+		DuelFX.play(examples[index], root_control.get_global_transform() * Vector2(330,540))
+		preview.set_meta("index", (index + 1) % examples.size())
+	)
+	for i in rows.size():
+		var row: Array = rows[i]
+		var y := 135 + 156*i
+		var bg := Panel.new()
+		bg.add_theme_stylebox_override("panel", MenuArt.style(Color("171626"), Color("433b55"), 20))
+		MenuArt.place(bg,panel,Rect2(55,y,1030,138))
+		MenuArt.label(bg,row[1],Rect2(350,9,630,65),40).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		MenuArt.label(bg,row[2],Rect2(350,74,630,48),28,Color("bab4ce")).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var toggle := MenuArt.text_button(bg,"",Rect2(39,26,250,86),Callable())
+		toggle.name = row[0]
+		toggle.toggle_mode = true
+		toggle.button_pressed = row[3]
+		toggle.disabled = i == 2 and music == null
+		toggle.add_theme_stylebox_override("pressed",MenuArt.style(Color("074958"),Color("53eff0"),32))
+		toggle.add_theme_stylebox_override("hover_pressed",MenuArt.style(Color("116477"),Color("aafffe"),32))
+		toggle.add_theme_stylebox_override("normal",MenuArt.style(Color("2e293b"),Color("756d84"),32))
+		toggle.text = "روشن" if toggle.button_pressed else "خاموش"
+		toggle.toggled.connect(func(on: bool):
+			toggle.text = "روشن" if on else "خاموش"
+			match toggle.name:
+				&"Exaggerated":
+					DuelFX.configure(on, DuelFX.sound_enabled)
+					preview.disabled = not on
+				&"Sound": DuelFX.configure(DuelFX.exaggerated, on)
+				&"Music":
+					if on: music.resume_music()
+					else: music.pause_music()
+			DuelFX.play("tap", toggle.get_global_rect().get_center())
+		)
+	MenuArt.text_button(panel, "بستن", Rect2(600,645,410,90), func():
+		veil.queue_free()
+		notice = null
+	)

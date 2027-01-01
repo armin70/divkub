@@ -321,6 +321,7 @@ func _start_instance_next_frame(
 	if not instance.is_inside_tree():
 		return
 
+	DuelFX.card_effect(instance, definition.scene.resource_path)
 	_start_instance(
 		instance,
 		definition
