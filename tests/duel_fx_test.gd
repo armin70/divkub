@@ -28,9 +28,19 @@ func _run() -> void:
 	assert(fx._voices.any(func(v): return v.playing))
 	intense.button_pressed = true
 	assert(not preview.disabled)
-	for expected in ["fury","ward","venom","clash","strike","victory"]:
+	for event in ["tap","inspect","close","deal","discard","pick","slot","replace","land","hit","mana","empty","win","tie","lose","flight","charge","turn","damage"]:
+		fx.play(event,Vector2(500,500))
+	assert(fx._bursts.get_child_count() == 0)
+	for event in ["shield","break","ready","rare"]:
+		fx.play(event,Vector2(500,500))
+	assert(fx._bursts.get_child_count() == fx.MAX_ACCENTS)
+	for accent in fx._bursts.get_children():
+		assert(not accent.special and accent.power < 0.5 and accent.life < 0.5)
+	for expected in ["fury","ward","venom","clash","strike","bomb"]:
 		preview.pressed.emit()
-		assert(fx._bursts.get_child(-1).kind == expected)
+		var burst = fx._bursts.get_child(-1)
+		assert(burst.kind == expected and burst.special and burst.power > 1)
+		assert(fx._bursts.get_child_count() <= fx.MAX_BURSTS)
 		await process_frame
 	sfx.button_pressed = false
 	assert(fx.exaggerated and not fx.sound_enabled)
@@ -62,5 +72,5 @@ func _run() -> void:
 	# The audio mixer runs on wall time even with --fixed-fps.
 	OS.delay_msec(100)
 	await process_frame
-	print("PASS settings, independent audio, persistence, burst cap and cleanup, ", ids.size(), " sounds")
+	print("PASS special-only bursts, light accents, settings, independent audio, persistence, burst cap and cleanup, ", ids.size(), " sounds")
 	quit()

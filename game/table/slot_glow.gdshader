@@ -18,10 +18,7 @@ void fragment(){
 	if (exaggerated) {
 		float angle = atan(UV.y - 0.5, UV.x - 0.5);
 		float chase = pow(0.5 + 0.5*cos(angle*4.0 - TIME*7.0), 6.0);
-		float inner = exp(-abs(d + 0.12 + pulse*0.06)*44.0);
-		float wave = fract(TIME*0.94 + d*2.1);
-		float ripple = exp(-abs(wave-0.5)*17.0) * smoothstep(-0.70,-0.14,d) * (1.0-smoothstep(-0.12,0.0,d));
-		ALBEDO += tint.rgb*(chase*1.35 + corner*0.8) + vec3(0.65)*inner + vec3(1.0,0.69,0.21)*ripple;
-		ALPHA = min(1.0, ALPHA + opacity*(halo*chase + inner*0.92 + ripple*0.67 + wash*2.1));
+		ALBEDO += tint.rgb*chase*0.42;
+		ALPHA = min(1.0, ALPHA + opacity*halo*chase*0.38);
 	}
 }

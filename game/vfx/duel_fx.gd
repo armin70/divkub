@@ -5,7 +5,13 @@ const BANK := preload("res://audio/duel_sounds.res")
 const Burst := preload("res://game/vfx/legend_burst.gd")
 const BUS := &"DuelSFX"
 const CONFIG := "user://duel_fx.cfg"
-const MAX_BURSTS := 14
+# Audio priority is independent of visual intensity. Ordinary movement already
+# has animation, so only selected events get an additional overlay.
+const MAX_BURSTS := 6
+const MAX_ACCENTS := 3
+const SPECIAL := ["fury","ward","venom","clash","strike","bomb"]
+const ACCENTS := ["rare","hero","ready","shield","break","buffer","collector","credit_card",
+	"disabler","div","killer","saw","sibil","victory","defeat","draw"]
 const HEAVY := ["hero","fury","ward","venom","clash","strike","bomb","victory","defeat","ready"]
 const LIGHT := ["tap","pick","slot","replace","deal","discard","mana","charge","inspect","close","flight"]
 # Per-skill motif and pitch. The same choice plays on every client.
@@ -105,18 +111,18 @@ func play(id: String, point: Vector2, follow: Node3D = null, pitch := 1.0) -> vo
 	sound(id, pitch)
 	if not exaggerated:
 		return
-	var heavy := id in HEAVY
-	if heavy:
+	var special := id in SPECIAL
+	if not special and (id not in ACCENTS or _bursts.get_child_count() >= MAX_ACCENTS):
+		return
+	if special:
 		sound("surge")
 	if _bursts.get_child_count() >= MAX_BURSTS:
-		if not heavy:
-			return
 		var oldest := _bursts.get_child(0)
 		_bursts.remove_child(oldest)
 		oldest.queue_free()
 	var fx := Burst.new()
 	_bursts.add_child(fx)
-	fx.start(id, point, follow, 1.48 if heavy else (0.48 if id in LIGHT else 0.90))
+	fx.start(id, point, follow, special)
 
 func card_effect(instance: Node3D, scene_path: String) -> void:
 	# Artist animations retain their own sound tracks and timing.

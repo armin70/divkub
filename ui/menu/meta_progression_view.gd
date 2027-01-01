@@ -495,7 +495,7 @@ func _select_hero(key: String) -> void:
 		return
 	_hero_key = key
 	RPSMeta.select_champion(key)
-	DuelFX.play("hero", get_viewport().get_visible_rect().size * Vector2(0.19,0.46))
+	DuelFX.sound("hero")
 	_preview_level = int(RPSMeta.get_champion_progress(key)["level"])
 	_focused_skill_id = ""
 	_notice = ""

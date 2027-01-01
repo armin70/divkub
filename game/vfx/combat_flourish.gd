@@ -40,7 +40,7 @@ func _process(delta: float) -> void:
 	position = camera.unproject_position(world)
 	scale = Vector2.ONE * position.distance_to(camera.unproject_position(world + camera.global_basis.x)) / 100.0
 	if DuelFX.exaggerated:
-		scale *= 1.54 + 0.25*sin(PI*elapsed/duration)
+		scale *= 1.12 if kind == HIT else 1.54 + 0.25*sin(PI*elapsed/duration)
 	queue_redraw()
 
 func _glow(p: Vector2, radius: float, color: Color) -> void:

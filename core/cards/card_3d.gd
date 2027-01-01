@@ -482,12 +482,12 @@ func spin_hand(entering: bool, delay: float, duration := 0.33) -> void:
 	_deal_motion = create_tween()
 	var direction := 1.0 if is_face_up else -1.0
 	var pose := func(t: float):
-		var spin := -direction*t*((1.45 if entering else 0.82) + (TAU if DuelFX.exaggerated else 0.0))
+		var spin := -direction*t*((1.45 if entering else 0.82) + (0.24 if DuelFX.exaggerated else 0.0))
 		var basis_at := Basis(Vector3.UP,spin)*_art_home.basis
 		var offset := Vector3(direction*t*1.65,0.52*sin(PI*t),direction*t*0.75)
 		if DuelFX.exaggerated:
-			offset.y += sin(PI*t)*0.87
-			basis_at = Basis(Vector3.RIGHT,0.76*sin(PI*t))*basis_at
+			offset.y += sin(PI*t)*0.10
+			basis_at = Basis(Vector3.RIGHT,0.14*sin(PI*t))*basis_at
 		card_art.transform = Transform3D(basis_at.scaled(Vector3.ONE*(1.0-0.68*t)),_art_home.origin+offset)
 	pose.call(1.0 if entering else 0.0)
 	_deal_motion.tween_callback(func():
@@ -501,7 +501,7 @@ func spin_play(duration: float) -> void:
 	_art_home = card_art.transform
 	_deal_motion = create_tween()
 	var pose := func(t: float):
-		card_art.transform = Transform3D(Basis(Vector3.UP,(1.52 if DuelFX.exaggerated else 0.48)*sin(t*PI))*_art_home.basis,_art_home.origin)
+		card_art.transform = Transform3D(Basis(Vector3.UP,(0.59 if DuelFX.exaggerated else 0.48)*sin(t*PI))*_art_home.basis,_art_home.origin)
 	_deal_motion.tween_method(pose,0.0,1.0,maxf(duration,0.1))
 
 func move_home(

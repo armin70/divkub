@@ -37,7 +37,7 @@ func _draw() -> void:
 		var start := camera.unproject_position(pos)
 		var unit := clampf(get_viewport_rect().size.y / 900.0,0.53,2.0)
 		if DuelFX.exaggerated:
-			unit *= 1.36
+			unit *= 1.06
 		if e.kind == "fly":
 			if not is_instance_valid(e.target) or not e.target.is_inside_tree():
 				continue
@@ -52,12 +52,12 @@ func _draw() -> void:
 			if DuelFX.exaggerated:
 				for side in [-1,1]:
 					var ribbon := PackedVector2Array()
-					for k in 15:
+					for k in 10:
 						var v := maxf(0, u-0.017*k)
-						var offset: Vector2 = Vector2.RIGHT * side * sin(v*TAU*3) * sin(PI*k/15)*42*unit
+						var offset: Vector2 = Vector2.RIGHT * side * sin(v*TAU*3) * sin(PI*k/10)*16*unit
 						ribbon.append(start.bezier_interpolate(mid,mid,end,v) + offset)
-					draw_polyline(ribbon, Color(GOLD,0.42), 8*unit, true)
-					draw_polyline(ribbon, Color.WHITE, 2*unit, true)
+					draw_polyline(ribbon, Color(GOLD,0.3), 4*unit, true)
+					draw_polyline(ribbon, Color.WHITE, 1.3*unit, true)
 			draw_circle(head,7*unit,Color.WHITE,true,-1,true)
 			draw_set_transform(head,0,Vector2.ONE*unit)
 			_text(e.caption,Vector2(0,-14),GOLD,23)
@@ -65,7 +65,7 @@ func _draw() -> void:
 			continue
 		if e.kind == "land":
 			var size := start.distance_to(camera.unproject_position(pos+camera.global_basis.x))
-			draw_set_transform(start,0,Vector2.ONE*size/(64.0 if DuelFX.exaggerated else 100.0))
+			draw_set_transform(start,0,Vector2.ONE*size/(90.0 if DuelFX.exaggerated else 100.0))
 			_land(c,t,int(e.caption))
 		else:
 			draw_set_transform(start,0,Vector2.ONE*unit)

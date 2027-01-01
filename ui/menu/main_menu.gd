@@ -399,7 +399,7 @@ func _settings() -> void:
 	MenuArt.label(panel,"تنظیمات",Rect2(40,28,1060,85),56,Color("ffdb88"))
 	var music := get_node_or_null("/root/MusicManager")
 	var rows := [
-		["Exaggerated", "جلوه‌های اغراق‌آمیز", "درخشش، موج ضربه و ذرات بیشتر", DuelFX.exaggerated],
+		["Exaggerated", "جلوه‌های اغراق‌آمیز", "جلوه‌های بزرگ برای قدرت‌ها، کلش و انفجار", DuelFX.exaggerated],
 		["Sound", "صدای افکت‌ها", "کارت‌ها، قدرت‌ها و دکمه‌ها", DuelFX.sound_enabled],
 		["Music", "موسیقی", "موسیقی منو و میدان نبرد", music != null and not music.is_music_paused()]
 	]
@@ -409,7 +409,7 @@ func _settings() -> void:
 	preview.add_theme_stylebox_override("disabled", MenuArt.style(Color("191824"), Color("393543")))
 	preview.set_meta("index", 0)
 	preview.pressed.connect(func():
-		var examples := ["fury","ward","venom","clash","strike","victory"]
+		var examples := DuelFX.SPECIAL
 		var index: int = preview.get_meta("index")
 		DuelFX.play(examples[index], root_control.get_global_transform() * Vector2(330,540))
 		preview.set_meta("index", (index + 1) % examples.size())

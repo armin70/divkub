@@ -96,7 +96,7 @@ func _process(delta: float) -> void:
 		DuelFX.world("ready", active_visual.global_position)
 	_pulse = maxf(0,_pulse-delta*2.6)
 	var wave := 0.5+0.5*sin(_clock*4.2)
-	var intensity := 1.85 if DuelFX.exaggerated else 1.0
+	var intensity := 1.18 if DuelFX.exaggerated else 1.0
 	active_visual.scale = _base_scale*(1.0+(0.065*wave+0.15*_pulse)*intensity)
 	active_visual.modulate = Color(1.0+wave*0.48,1.0+wave*0.32,1.0,1)
 	deactive_visual.modulate = Color(1.0+_pulse,1.0+_pulse*0.7,1,1)

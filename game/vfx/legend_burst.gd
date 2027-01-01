@@ -12,24 +12,27 @@ var anchor: Node3D
 var age := 0.0
 var life: float
 var ink: Color
+var special: bool
 var power: float
 static var halo: GradientTexture2D
 
-func start(id: String, point: Vector2, follow: Node3D, strength: float) -> void:
+func start(id: String, point: Vector2, follow: Node3D, is_special: bool) -> void:
 	kind = id
 	position = point
 	anchor = follow
-	power = strength
-	life = 0.32 + strength * 0.54
+	special = is_special
+	power = 1.48 if special else 0.42
+	life = 1.12 if special else 0.36
 	match id:
-		"ward","shield","break","mana","tie","draw","slot","disabler","land": ink = ICE
-		"damage","lose","defeat","empty","killer","saw": ink = RED
-		"fury","bomb","hit","clash","strike","sibil": ink = FIRE
-		"venom","win","collector": ink = JADE
-		"rare","div","replace","discard","inspect": ink = VIOLET
+		"ward","shield","break","draw","disabler": ink = ICE
+		"defeat","killer","saw": ink = RED
+		"fury","bomb","clash","strike","sibil": ink = FIRE
+		"venom","collector": ink = JADE
+		"rare","div": ink = VIOLET
 		_: ink = GOLD
 	if id in ["victory","defeat","draw"]:
-		life = 1.55
+		power = 0.85
+		life = 0.88
 	if halo == null:
 		halo = GradientTexture2D.new()
 		halo.width = 96
@@ -131,14 +134,14 @@ func _speed_lines(t: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-# Staggered waves leave the center clear. Collection cues flow inward.
-func _shockwaves(t: float, reverse: bool) -> void:
-	for wave in (3 if power > 1 else 2):
+# Staggered waves leave the center clear.
+func _shockwaves(t: float) -> void:
+	for wave in 3:
 		var phase := (t - wave*0.13)*1.37
 		if phase <= 0 or phase >= 1:
 			continue
 		var travel := 1.0 - pow(1.0-phase,2.6)
-		var radius := 38 + (326-wave*32)*((1-travel) if reverse else travel)
+		var radius := 38 + (326-wave*32)*travel
 		var color := ink if wave != 1 else GOLD
 		var alpha := sin(PI*pow(phase,0.6))
 		draw_arc(Vector2.ZERO,radius,0,TAU,68,Color(color,0.22*alpha),29*(1-phase),true)
@@ -152,39 +155,38 @@ func _shockwaves(t: float, reverse: bool) -> void:
 			draw_colored_polygon([p+w,p+dir*spike,p-w,p-dir*13],Color(color,alpha))
 			draw_line(p,p+dir*spike*0.88,Color(Color.WHITE,alpha),2.5,true)
 
+# A few sparks along the rim, with no flash across the artwork or HUD.
+func _accent(t: float) -> void:
+	var radius := 105.0 + 89.0 * (1.0 - pow(1.0-t,2))
+	if kind == "victory":
+		_wings(t,radius*1.45)
+	for i in 8:
+		var d := Vector2.from_angle(i * PI/4 + t*0.26)
+		var pos := d * radius
+		var color := ink if i%2 else ink.lightened(0.72)
+		draw_line(pos-d*(22-14*t),pos,color,5.0,true)
+		_glow(pos,21.0,Color(color,0.62))
+
 func _draw() -> void:
 	var t := age/life
-	if (power > 1 or kind in ["break","launch","draw"]) and t > 0.001:
+	if not special:
+		_accent(t)
+		return
+	if t > 0.001:
 		_speed_lines(t)
-	var ease := 1.0-pow(1-t,3)
-	var r := 45+211*ease
-	var reverse := kind in ["collector","pick","discard","charge","close","lose"]
-	if reverse:
-		r = 30+198*(1-ease)
-	_shockwaves(t,reverse)
+	var r := 45+211*(1.0-pow(1-t,3))
+	_shockwaves(t)
 	_glow(Vector2.ZERO, 270*(1-t), Color(ink, 0.56*(1-t)))
 	match kind:
-		"ward","shield","hero","ready","rare","buffer","credit_card","replace","slot":
-			_seal(t, r*0.79)
-		"fury","clash","disabler","strike","bomb","break","empty":
-			_bolts(t, r)
-		"venom","div","collector","mana","launch","flight","charge":
-			_coils(t,r*0.79)
-		"victory","win","sibil":
-			_wings(t,r*1.28)
-		"deal","discard","killer","saw","pick","turn","inspect","close":
-			for j in 3:
-				var a := (t if not reverse else -t)*4 + j*2.094
-				draw_arc(Vector2.ZERO, r*(0.75+j*0.1),a,a+1.85,22,ink,8*(1-t),true)
-		_:
-			draw_arc(Vector2.ZERO,r,0,TAU,48,Color(ink,0.3),16*(1-t),true)
-			draw_arc(Vector2.ZERO,r,0,TAU,48,ink.lightened(0.6),3,true)
+		"ward": _seal(t, r*0.79)
+		"venom": _coils(t,r*0.79)
+		_: _bolts(t,r)
 	# Ballistic embers: a repeatable pattern, independent of online match seeds.
-	var count := int(14+power*33)
+	var count := 62
 	for i in count:
 		var d := Vector2.from_angle(i*2.39996)
 		var p := d*r*(0.62+0.82*absf(sin(i*42.3)))
-		p.y += 99*t*t if kind != "victory" else -165*t
+		p.y += 99*t*t
 		var c := ink if i%3 else ink.lightened(0.76)
 		var side := d.orthogonal()*(2.5+2*(i%2))
 		var tail := d*(18+78*(1-t))
