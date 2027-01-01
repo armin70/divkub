@@ -54,6 +54,9 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var match_node := get_tree().get_first_node_in_group("match_controller")
+	if match_node and match_node.blocks_background_input():
+		return
 	if get_tree().paused or not RPSMeta.is_test_mode() or not enabled or not (event is InputEventKey):
 		return
 	var key: InputEventKey = event as InputEventKey

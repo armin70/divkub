@@ -37,7 +37,20 @@ var last_mana_capacity: int = -1
 var spend_animation_running: bool = false
 
 
+var remaining := Label3D.new()
+
+
 func _ready() -> void:
+	remaining.name = "RemainingMana"
+	remaining.position = mana_icons[0].position + Vector3(-0.5, 0.1, 0)
+	remaining.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	remaining.font_size = 52
+	remaining.pixel_size = 0.006
+	remaining.modulate = Color("bcf9ff")
+	remaining.outline_modulate = Color("071328")
+	remaining.outline_size = 12
+	remaining.no_depth_test = true
+	add_child(remaining)
 	add_to_group(&"mana_pool_3d")
 	controller = get_tree().get_first_node_in_group(
 		&"match_controller"
@@ -64,6 +77,7 @@ func _process(_delta: float) -> void:
 		return
 
 	visible = true
+	remaining.text = str(player.current_mana)
 
 	# خیلی مهم:
 	# وقتی انیمیشن مصرف مانا در حال پخش است،

@@ -46,12 +46,17 @@ var message: Label
 const ACTIONS := [10,11,16,26,29,32,36,38,39,40,44]
 var bubble_click: Button
 var _casting := false
+var dropping := false
 var _attack: Button
 var focus_a: Panel
 var focus_b: Panel
 var hand_icon: TextureRect
 var second_hand: TextureRect
 var skill_hand: TextureRect
+var _input_shield := CanvasLayer.new()
+var _health := Label.new()
+var _type_icon := TextureRect.new()
+var _fury := TextureButton.new()
 var hero_card_large: TextureRect
 var preview_cards: HBoxContainer
 
@@ -86,6 +91,7 @@ func start() -> void:
 	if active:
 		return
 	active = true
+	_input_shield.show()
 	match_controller.hero_power_control.set_process(false)
 	match_controller.hero_power_control.hide()
 	visible = true
@@ -101,7 +107,7 @@ func is_active() -> bool:
 func can_start_drag(card: CardInstance) -> bool:
 	if not active:
 		return true
-	if card == null or card.definition == null:
+	if _casting or match_controller.inspection_open() or card == null or card.definition == null:
 		return false
 	if frame_index == 32: return card == _player().hero
 	if frame_index == 44: return card == _player().board.get_card(SlotID.Type.FRONT_MIDDLE_0)
@@ -206,6 +212,7 @@ func skip() -> void:
 func _process(delta: float) -> void:
 	if not active:
 		return
+	overlay.visible = not match_controller.inspection_open()
 	_focus_time += delta
 	# Very subtle highlight pulse, without changing its location or adding
 	# any explanatory yellow sticky notes.
@@ -219,13 +226,54 @@ func _process(delta: float) -> void:
 	var data: Dictionary = _frames[frame_index]
 	_draw_focus(data.get("focus",""),size,data.get("pointer",false))
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not active:
+func _input(event: InputEvent) -> void:
+	if active and (event is InputEventKey or event is InputEventJoypadButton):
+		get_viewport().set_input_as_handled()
+
+
+func can_inspect(card: CardInstance) -> bool:
+	return active and not _casting and frame_index == 29 and card != null and card in _player().hand and card.definition.resource_path in [COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH]
+
+
+# The full-screen lesson consumes every press. Forward only the gesture being
+# taught, using the same hold timers and drag/drop validation as normal play.
+func _on_lesson_input(event: InputEvent) -> void:
+	if not active or _casting or dropping or frame_index not in ACTIONS or match_controller.interaction_locked:
 		return
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode in [KEY_ENTER, KEY_SPACE, KEY_RIGHT]:
-			_on_bubble_pressed()
-			get_viewport().set_input_as_handled()
+	if match_controller.inspection_open() or match_controller.dragged_card != null:
+		return
+	if event is InputEventMouseButton:
+		if event.button_index != MOUSE_BUTTON_LEFT or not event.pressed:
+			return
+	elif event is InputEventScreenTouch:
+		if event.index != 0 or not event.pressed:
+			return
+	else:
+		return
+	var point: Vector2 = event.position
+	if dialogue.get_rect().has_point(point):
+		return
+	if frame_index == 26:
+		if _focus_rect_for("score").has_point(point):
+			match_controller._on_special_attack_requested()
+		return
+	if frame_index in [10, 39]:
+		var hero := _active_local_hero_view()
+		if hero and _focus_rect_for("hero_hold_card").has_point(point):
+			hero._begin_inspect_hold(point)
+		return
+	var candidates := _player().hand.duplicate()
+	candidates.reverse()
+	candidates.append_array(_player().board.get_occupied_cards())
+	for card: CardInstance in candidates:
+		var view: Node3D = match_controller.card_views.get(card.instance_id)
+		if not view or not _card_rect(view).grow(-9).has_point(point):
+			continue
+		if can_inspect(card):
+			view._begin_inspect_hold(point)
+		elif can_start_drag(card):
+			match_controller._start_card_drag(view, point)
+		return
 
 
 func _go_to(new_index: int) -> void:
@@ -239,6 +287,7 @@ func _go_to(new_index: int) -> void:
 	_changing_frame = true
 	frame_index = new_index
 	bubble_click.visible = frame_index not in ACTIONS
+	bubble_click.text = "پایان" if frame_index == FRAME_COUNT - 1 else "بعدی"
 	_apply_scripted_state(new_index)
 	_show_frame(_frames[new_index])
 	print("[RostamStoryboard] FRAME %02d/%02d | upload %02d" % [
@@ -285,7 +334,7 @@ func _show_frame(data: Dictionary) -> void:
 	width = minf(width, size.x - 20.0)
 	x = clampf(x, 8.0, size.x - width - 8.0)
 
-	var font_size := clampi(int(size.y * 0.029), 22, 34)
+	var font_size := clampi(int(size.y * 0.029), 17, 34)
 	if text_body.length() > 135:
 		font_size -= 3
 	var approx_chars: float = maxf(14.0, (width - 30.0) / (float(font_size) * 0.55))
@@ -294,7 +343,11 @@ func _show_frame(data: Dictionary) -> void:
 		estimated_lines += maxi(1, int(ceil(float(explicit_line.length()) / approx_chars)))
 	var required_height: float = 25.0 + float(estimated_lines) * float(font_size) * 1.65
 	height = minf(maxf(115, required_height), size.y * 0.74)
-	y = clampf(y, 8.0, maxf(8.0, size.y - height - 8.0))
+	bubble_click.add_theme_font_size_override("font_size", maxi(22, font_size))
+	bubble_click.size = Vector2(clampf(width * 0.43, 134, 212), clampf(size.y * 0.065, 46, 74))
+	bubble_click.position = Vector2((width - bubble_click.size.x) / 2.0, height + 6)
+	var reserve := bubble_click.size.y + 6 if bubble_click.visible else 0.0
+	y = clampf(y, 8.0, maxf(8.0, size.y - height - reserve - 8.0))
 	dialogue.position = Vector2(x, y)
 	dialogue.size = Vector2(width, height)
 
@@ -303,7 +356,7 @@ func _show_frame(data: Dictionary) -> void:
 	message.text_direction = Control.TEXT_DIRECTION_RTL
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	message.visible = true
-	var w := minf(320, minf(width * 0.55, (y - 10) * 1.28))
+	var w := clampf(minf(width * 0.55, (y - 10) * 1.28), 0, 320)
 	portrait.size = Vector2(w,w*0.77)
 	portrait.position = Vector2(x + (width-w if side != "left" else 0.0),y-portrait.size.y+2)
 	portrait.pivot_offset = Vector2(w*0.5,portrait.size.y)
@@ -321,8 +374,8 @@ func _show_frame(data: Dictionary) -> void:
 	_speech.parallel().tween_method(_speak,0.0,1.0,duration)
 
 	var focus_key: String = str(data.get("focus", ""))
+	_show_preview("hero" if frame_index in range(7, 14) else str(data.get("preview", "")), size)
 	_draw_focus(focus_key, size, bool(data.get("pointer", false)))
-	_show_preview(str(data.get("preview", "")), size)
 
 
 func _speak(t: float) -> void:
@@ -348,6 +401,13 @@ func _slot(player: int, slot: int) -> Rect2:
 	return _card_rect(anchor)
 
 func _focus_rect_for(key: String) -> Rect2:
+	if hero_card_large.visible:
+		if _fury.visible and key == "hero_slot":
+			return _fury.get_global_rect()
+		match key:
+			"hero_health": return _health.get_global_rect()
+			"hero_type": return _type_icon.get_global_rect()
+			"hero_hold_card", "hero_slot": return hero_card_large.get_rect()
 	var result := Rect2()
 	var local: int = match_controller.local_player_id
 	var hero := _active_local_hero_view()
@@ -390,6 +450,7 @@ func _focus_rect_for(key: String) -> Rect2:
 		"mana":
 			var pool: ManaPool3D = match_controller._get_mana_pool()
 			if pool:
+				result = Rect2(camera.unproject_position(pool.remaining.global_position), Vector2.ZERO).grow(30)
 				for orb in pool.mana_icons:
 					if orb and orb.is_visible_in_tree():
 						var point := camera.unproject_position(orb.global_position)
@@ -412,8 +473,6 @@ func _active_local_hero_view() -> Node3D:
 
 func _card_rect(hero_view: Node3D) -> Rect2:
 	var viewport_size := get_viewport().get_visible_rect().size
-	# Use the actual HeroCard3D placed on the board, never a fixed screenshot
-	# coordinate and never a giant preview TextureRect.
 	var camera: Camera3D = get_viewport().get_camera_3d()
 	if hero_view == null or camera == null or not hero_view.is_visible_in_tree():
 		return Rect2()
@@ -467,6 +526,8 @@ func _place_pointer(rect: Rect2, viewport_size: Vector2, icon: TextureRect, pref
 		penalty += direction.distance_squared_to(preferred)
 		penalty += bounds.intersection(dialogue.get_rect()).get_area()
 		penalty += bounds.intersection(portrait.get_rect()).get_area()
+		if bubble_click.visible:
+			penalty += bounds.intersection(bubble_click.get_global_rect()).get_area()
 		if penalty < best:
 			best = penalty
 			origin = pos
@@ -474,13 +535,23 @@ func _place_pointer(rect: Rect2, viewport_size: Vector2, icon: TextureRect, pref
 	icon.flip_h = flip.x > 0
 	icon.flip_v = flip.y == 0
 	icon.position = origin.clamp(safe.position,safe.end-icon.size)
+	icon.queue_redraw()
+
+
+func _draw_tip(icon: TextureRect) -> void:
+	var tip := icon.size * Vector2(0.037 if icon.flip_h else 0.963, 0.966 if icon.flip_v else 0.034)
+	var radius := icon.size.x * (0.15 + 0.035 * sin(_focus_time * 5.0))
+	icon.draw_arc(tip, radius, 0, TAU, 36, Color("351e0c"), 6, true)
+	icon.draw_arc(tip, radius, 0, TAU, 36, Color("ffdf73"), 3, true)
+
 
 func _draw_focus(key: String, size: Vector2, show_pointer: bool) -> void:
 	var rect := _focus_rect_for(key).intersection(Rect2(Vector2.ZERO,size))
 	_attack.visible = frame_index == 26 and not rect.has_area()
 	if _attack.visible:
 		_attack.position = Vector2(40,size.y-150)
-	if frame_index not in [3,4,5,6] and rect.has_area() and dialogue.get_rect().intersects(rect) and rect.size.x < size.x * 0.65:
+	var overlaps := dialogue.get_rect().intersects(rect) or (bubble_click.visible and bubble_click.get_global_rect().intersects(rect))
+	if frame_index not in [3,4,5,6] and rect.has_area() and overlaps and rect.size.x < size.x * 0.65:
 		var old_x := dialogue.position.x
 		dialogue.position.x = 24 if rect.get_center().x > size.x*0.5 else size.x-dialogue.size.x-24
 		portrait.position.x += dialogue.position.x-old_x
@@ -491,7 +562,9 @@ func _draw_focus(key: String, size: Vector2, show_pointer: bool) -> void:
 	if frame_index in [11,40]:
 		var popup = get_tree().root.get_node_or_null("HeroFirstAbilityPopup")
 		if popup and popup.visible:
-			var control: Control = popup._activate if popup._panel.visible else popup._buttons[""]
+			var control: Control = popup._buttons[""]
+			if popup._panel.visible:
+				control = popup._close if frame_index == 11 else popup._activate
 			hand_icon.hide()
 			if control.is_visible_in_tree():
 				skill_hand.show()
@@ -525,7 +598,10 @@ func _draw_focus(key: String, size: Vector2, show_pointer: bool) -> void:
 			16,35,36,38,47:
 				if match_controller.dragged_card == null:
 					# Point within the exposed strip of an overlapping hand card.
-					rect.size.x = minf(rect.size.x,size.y*0.085)
+					rect.position.x += 12
+					rect.size.x = minf(rect.size.x - 24, size.y * 0.068)
+		if frame_index in [32,44] and match_controller.dragged_card != null:
+			rect = _slot(local, SlotID.Type.FRONT_LEFT)
 		_place_pointer(rect, size, hand_icon, preferred)
 	if frame_index in [32,44,47]:
 		var extra := _slot(match_controller.local_player_id,SlotID.Type.FRONT_LEFT if frame_index in [32,44] else SlotID.Type.FRONT_MIDDLE_1)
@@ -537,17 +613,29 @@ func _show_preview(mode: String, size: Vector2) -> void:
 	hero_card_large.visible = mode == "hero"
 	preview_cards.visible = mode in ["basic", "special"]
 	if hero_card_large.visible:
-		hero_card_large.position = Vector2(size.x * 0.31, size.y * 0.20)
-		hero_card_large.size = Vector2(size.x * 0.29, size.y * 0.63)
-		if hero_card_large.texture == null:
-			hero_card_large.texture = load(HERO_PICTURE_PATH) as Texture2D
+		dim.color = Color(0, 0, 0, 0.86)
+		hero_card_large.texture = load(HERO_PICTURE_PATH) as Texture2D
+		var art := hero_card_large.texture.get_size()
+		var extent := art * minf(size.y * 0.67 / art.y, size.x * 0.36 / art.x)
+		hero_card_large.size = extent
+		hero_card_large.position = Vector2(minf(size.x * 0.5 - extent.x * 0.5, dialogue.position.x - extent.x - 16), (size.y - extent.y) * 0.5)
+		_health.text = str(_player().hero.hero_health)
+		_health.add_theme_font_size_override("font_size", int(extent.y * 0.104))
+		_health.size = extent * Vector2(0.23, 0.19)
+		# Center of the health gem in the original transparent artwork.
+		_health.position = extent * Vector2(1019, 338) / art - _health.size * 0.5
+		_type_icon.size = Vector2.ONE * extent.y * 0.142
+		_type_icon.position = extent * Vector2(0.70, 0.33)
+		_fury.visible = frame_index in [12, 13]
+		_fury.scale = Vector2.ONE * extent.y * 0.16 / 108.0
+		_fury.position = Vector2(extent.x * 0.5, 0) - _fury.size * _fury.scale * Vector2(0.5, 0.75)
 	if preview_cards.visible:
 		var paths: Array[String] = [PAPER_PATH, ROCK_PATH, SCISSORS_PATH]
 		if mode == "special":
 			paths = [COLLECTOR_PATH, DISABLER_PATH, BUFFER_PATH]
 		_fill_previews(paths)
-		preview_cards.position = size * (Vector2(0.255,maxf(0.42,dialogue.get_rect().end.y/size.y+0.01)) if mode == "basic" else Vector2(0.15,0.26))
-		preview_cards.size = size * (Vector2(0.49,0.36) if mode == "basic" else Vector2(0.56,0.49))
+		preview_cards.size = Vector2(minf(dialogue.position.x - 32, size.x * 0.53), size.y * 0.42)
+		preview_cards.position = Vector2(dialogue.position.x - preview_cards.size.x - 16, size.y * 0.32)
 
 
 func _fill_previews(paths: Array[String]) -> void:
@@ -570,7 +658,16 @@ func _fill_previews(paths: Array[String]) -> void:
 func _build_ui() -> void:
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Keep blocking the HUD while the dialogue layer is hidden for combat.
+	_input_shield.layer = layer - 1
+	_input_shield.hide()
+	match_controller.add_child(_input_shield)
+	var shield := Control.new()
+	shield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shield.mouse_filter = Control.MOUSE_FILTER_STOP
+	_input_shield.add_child(shield)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.gui_input.connect(_on_lesson_input)
 	add_child(overlay)
 	dim = ColorRect.new()
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -606,6 +703,21 @@ func _build_ui() -> void:
 	hero_card_large.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hero_card_large.visible = false
 	overlay.add_child(hero_card_large)
+	_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_health.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_health.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_health.add_theme_constant_override("outline_size", 7)
+	hero_card_large.add_child(_health)
+	_type_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_type_icon.texture = preload("res://assets/hero_type_icons/rock.png")
+	_type_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_type_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hero_card_large.add_child(_type_icon)
+	_fury.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fury.focus_mode = Control.FOCUS_NONE
+	_fury.size = Vector2(108, 108)
+	_fury.draw.connect(preload("res://game/ui/hero_first_ability_popup.gd").draw_primary.bind(_fury, "rostam"))
+	hero_card_large.add_child(_fury)
 
 	hand_icon = TextureRect.new()
 	hand_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -624,6 +736,8 @@ func _build_ui() -> void:
 	add_child(skill_layer)
 	skill_hand = hand_icon.duplicate() as TextureRect
 	skill_layer.add_child(skill_hand)
+	for icon: TextureRect in [hand_icon, second_hand, skill_hand]:
+		icon.draw.connect(_draw_tip.bind(icon))
 
 	portrait = TextureRect.new()
 	var crop := AtlasTexture.new()
@@ -667,17 +781,19 @@ func _build_ui() -> void:
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue.add_child(message)
 
-	# Catch taps anywhere only during narration.
 	bubble_click = Button.new()
-	bubble_click.flat = true
+	bubble_click.name = "Next"
 	bubble_click.focus_mode = Control.FOCUS_NONE
-	bubble_click.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bubble_click.mouse_filter = Control.MOUSE_FILTER_STOP
-	bubble_click.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-	bubble_click.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-	bubble_click.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	bubble_click.add_theme_font_override("font", preload("res://ui/menu/menu_skin.gd").FONT)
+	var style := StyleBoxFlat.new()
+	style.set_corner_radius_all(14)
+	style.set_border_width_all(2)
+	style.border_color = Color("ffda80")
+	for state in ["normal", "hover", "pressed"]:
+		style.bg_color = {"normal": Color("31234d"), "hover": Color("49356b"), "pressed": Color("211735")}[state]
+		bubble_click.add_theme_stylebox_override(state, style.duplicate())
 	bubble_click.pressed.connect(_on_bubble_pressed)
-	overlay.add_child(bubble_click)
+	dialogue.add_child(bubble_click)
 	_attack = Button.new()
 	_attack.text = "حملهٔ ویژه"
 	_attack.size = Vector2(260,100)
@@ -686,7 +802,7 @@ func _build_ui() -> void:
 
 
 func _on_bubble_pressed() -> void:
-	if active and not _casting and frame_index not in ACTIONS:
+	if active and not _casting and not match_controller.inspection_open() and frame_index not in ACTIONS:
 		if frame_index in [23,37,42]:
 			await _play_round()
 		else:
@@ -722,12 +838,14 @@ func play_special() -> void:
 
 
 func inspected(card: CardInstance) -> void:
-	if active and frame_index == 29 and card in _player().hand and card.definition.resource_path in [COLLECTOR_PATH,DISABLER_PATH,BUFFER_PATH]:
+	if can_inspect(card):
+		overlay.hide()
 		match_controller.card_detail_overlay.closed.connect(_inspection_closed, CONNECT_ONE_SHOT)
 
 
 func _inspection_closed() -> void:
 	if active and frame_index == 29:
+		overlay.show()
 		_go_to(30)
 
 
@@ -750,12 +868,15 @@ func notify_hero_ability_opened(card: CardInstance) -> void:
 	if card.owner_id != match_controller.local_player_id:
 		return
 	if frame_index in [10, 39]:
+		overlay.hide()
 		print("[RostamStoryboard] HERO HOLD accepted | frame=", frame_index + 1)
 		_go_to(frame_index + 1)
 
 
 func notify_hero_details_closed(card: CardInstance) -> void:
 	if active and frame_index == 11 and card == _player().hero:
+		skill_hand.hide()
+		overlay.show()
 		_go_to(12)
 
 func notify_hero_ability_activated(card: CardInstance) -> void:
@@ -764,6 +885,7 @@ func notify_hero_ability_activated(card: CardInstance) -> void:
 	if card.owner_id != match_controller.local_player_id:
 		return
 	if frame_index == 40:
+		skill_hand.hide()
 		print("[RostamStoryboard] HERO ABILITY USED | Fury")
 		_go_to(41)
 
@@ -952,6 +1074,7 @@ func _flush_visuals() -> void:
 
 func _finish() -> void:
 	active = false
+	_input_shield.hide()
 	visible = false
 	var cfg := ConfigFile.new()
 	cfg.load(FINISHED_FILE)

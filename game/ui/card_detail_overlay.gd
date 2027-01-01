@@ -9,6 +9,7 @@ const SCREEN_MARGIN: float = 34.0
 const MAX_IMAGE_SCREEN_RATIO: float = 0.90
 
 
+var _close: Button
 var _backdrop: Button
 var _image_holder: Control
 var _card_image: TextureRect
@@ -46,7 +47,7 @@ func _build_ui() -> void:
 	)
 
 	var backdrop_style := StyleBoxFlat.new()
-	backdrop_style.bg_color = Color(0.0, 0.0, 0.0, 0.84)
+	backdrop_style.bg_color = Color(0.0, 0.0, 0.0, 0.95)
 	backdrop_style.border_width_left = 0
 	backdrop_style.border_width_top = 0
 	backdrop_style.border_width_right = 0
@@ -97,6 +98,14 @@ func _build_ui() -> void:
 		Control.PRESET_FULL_RECT
 	)
 	_image_holder.add_child(_card_image)
+
+	_close = Button.new()
+	_close.text = "بستن"
+	_close.focus_mode = Control.FOCUS_NONE
+	_close.add_theme_font_override("font", preload("res://ui/menu/menu_skin.gd").FONT)
+	_close.add_theme_font_size_override("font_size", 25)
+	_close.pressed.connect(hide_overlay)
+	add_child(_close)
 
 
 func show_card(
@@ -162,13 +171,15 @@ func _update_image_size() -> void:
 		return
 
 	var viewport_size: Vector2 = get_viewport_rect().size
+	_close.size = Vector2(158, 52)
+	_close.position = Vector2((viewport_size.x - _close.size.x) / 2, viewport_size.y - _close.size.y - 8)
 	var available_size := Vector2(
 		maxf(
 			viewport_size.x - SCREEN_MARGIN * 2.0,
 			1.0
 		),
 		maxf(
-			viewport_size.y - SCREEN_MARGIN * 2.0,
+			viewport_size.y - (_close.size.y + 16) * 2.0,
 			1.0
 		)
 	)

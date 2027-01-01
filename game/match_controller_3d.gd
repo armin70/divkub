@@ -630,7 +630,11 @@ func _ensure_card_detail_overlay() -> void:
 		return
 
 	card_detail_overlay.name = "CardDetailOverlay"
-	hud.add_child(card_detail_overlay)
+	var details_layer := CanvasLayer.new()
+	details_layer.layer = 155
+	details_layer.name = "CardDetails"
+	add_child(details_layer)
+	details_layer.add_child(card_detail_overlay)
 
 
 
@@ -1277,6 +1281,10 @@ func _apply_online_hero_active_authoritatively(
 
 
 func _on_hero_active_power_requested() -> void:
+	if is_instance_valid(card_detail_overlay) and card_detail_overlay.visible:
+		return
+	if is_instance_valid(tutorial_controller) and tutorial_controller.active and tutorial_controller.frame_index != 40:
+		return
 	if interaction_locked or is_showcasing_ability() or engine == null:
 		return
 
@@ -1337,6 +1345,8 @@ func _on_meta_skill_requested(skill_id: String) -> void:
 	hud.refresh(state, local_player_id)
 
 func _on_special_attack_requested() -> void:
+	if inspection_open():
+		return
 	if tutorial_enabled and tutorial_controller != null and tutorial_controller.frame_index != 26:
 		return
 	if interaction_locked or engine == null or state == null:
@@ -3260,6 +3270,8 @@ func _get_cards_not_in_snapshot(
 
 
 func _on_end_turn_pressed() -> void:
+	if inspection_open():
+		return
 	if interaction_locked or is_showcasing_ability():
 		return
 
@@ -4954,6 +4966,11 @@ func _on_card_inspect_requested(
 	if not is_instance_valid(card_view):
 		return
 
+	if interaction_locked or inspection_open():
+		return
+	if is_instance_valid(tutorial_controller) and tutorial_controller.active and not tutorial_controller.can_inspect(card_view.card_instance):
+		return
+
 	# Never expose a face-down opponent card.
 	if not card_view.is_face_up:
 		return
@@ -4986,7 +5003,7 @@ func _start_card_drag(
 	card_view: Variant,
 	screen_position: Vector2
 ) -> void:
-	if dragged_card != null or is_showcasing_ability():
+	if dragged_card != null or is_showcasing_ability() or inspection_open():
 		return
 
 	if interaction_locked:
@@ -5043,11 +5060,26 @@ func _start_card_drag(
 	if tutorial_controller != null and tutorial_controller.is_active():
 		tutorial_controller.notify_drag_started(card)
 
-func _input(event: InputEvent) -> void:
-	# Let the modal consume taps without toggling the hand underneath it.
+func inspection_open() -> bool:
+	if is_instance_valid(card_detail_overlay) and card_detail_overlay.visible:
+		return true
 	var inspector := get_tree().root.get_node_or_null("HeroFirstAbilityPopup") as CanvasLayer
-	if inspector != null and inspector.visible:
+	return inspector != null and inspector.visible
+
+
+func blocks_background_input() -> bool:
+	return inspection_open() or (is_instance_valid(tutorial_controller) and tutorial_controller.active)
+
+
+func _input(event: InputEvent) -> void:
+	if inspection_open():
 		return
+	if is_instance_valid(tutorial_controller) and tutorial_controller.active:
+		# The lesson owns presses. Only finish the drag it explicitly started.
+		if dragged_card == null or event is InputEventKey:
+			return
+		if (event is InputEventScreenTouch or event is InputEventScreenDrag) and event.index != 0:
+			return
 	if RPSMeta.is_test_mode() and event is InputEventKey:
 		var key: InputEventKey = event as InputEventKey
 		if key.pressed and not key.echo and key.keycode == KEY_F8:
@@ -5136,6 +5168,8 @@ func _process(_delta: float) -> void:
 
 
 func _is_centered_hand_toggle_release(event: InputEvent) -> bool:
+	if get_parent().has_node("HandScreenLayout"):
+		return false
 	if interaction_locked:
 		return false
 	if state == null:
@@ -5369,9 +5403,12 @@ func _finish_pointer_interaction(
 		)
 		return
 
-	_finish_card_drag(
-		screen_position
-	)
+	var lesson := is_instance_valid(tutorial_controller) and tutorial_controller.is_active()
+	if lesson:
+		tutorial_controller.dropping = true
+	await _finish_card_drag(screen_position)
+	if lesson and is_instance_valid(tutorial_controller):
+		tutorial_controller.dropping = false
 
 func _toggle_keep_card(
 	card_view: Variant
@@ -6420,6 +6457,8 @@ func _show_drop_highlight_for_place(
 	hovered_place: CardPlace3D
 ) -> bool:
 	if card == null or hovered_place == null:
+		return false
+	if is_instance_valid(tutorial_controller) and not tutorial_controller.can_drop(card, hovered_place):
 		return false
 
 	var target_slot_id: int = hovered_place.logical_id

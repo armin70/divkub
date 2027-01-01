@@ -60,7 +60,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _game_is_active():
+	if not _game_is_active() or match_controller.blocks_background_input():
 		return
 	if match_controller.deck_selection_active or match_controller.hero_ground_selection_active:
 		return
@@ -181,6 +181,9 @@ func _update_own_cards(camera: Camera3D, facing: Basis, center: Vector2,
 			continue
 		if view.card_instance == null or view.card_instance.zone != CardZone.Type.HAND:
 			continue
+		# Collapse the visual lift without discarding the turn's keep choice.
+		# move_home below reapplies it once when the hand opens again.
+		view.keep_selected = _opened and match_controller.kept_hand_card_ids.has(card.instance_id)
 		var offset: float = float(i) - float(count - 1) * 0.5
 		var relative: float = offset / maxf(float(count - 1) * 0.5, 1.0)
 		var screen_pos: Vector2 = center + Vector2(offset * step, arc * relative * relative)
@@ -222,7 +225,7 @@ func _update_own_cards(camera: Camera3D, facing: Basis, center: Vector2,
 		var move_transform: Transform3D = view.home_transform
 		var view_depth: float = depth - 0.002 * float(i)
 		move_transform.origin = camera.project_position(
-			camera.unproject_position(view.global_position) + offset_px, view_depth)
+			camera.unproject_position(move_transform.origin) + offset_px, view_depth)
 		view.move_home(move_transform)
 
 	# Use real card dimensions for click-to-open and click-away hit tests.

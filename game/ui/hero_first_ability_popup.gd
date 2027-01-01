@@ -21,6 +21,7 @@ var _title: Label
 var _description: Label
 var _cost: Label
 var _activate: Button
+var _close: Button
 var _status: Label
 
 func _ready() -> void:
@@ -34,9 +35,8 @@ func show_hero(card: CardInstance, card_view: Node3D) -> void:
 		return
 	if card == null or not card.is_hero() or card.get_hero_definition() == null:
 		return
-	_card = card
 	_controller = _get_match_controller()
-	if _controller == null:
+	if _controller == null or _controller.interaction_locked or _controller.inspection_open():
 		return
 	var engine: MatchEngine = _controller.get("engine")
 	var player := engine.state.get_player(card.owner_id)
@@ -47,6 +47,7 @@ func show_hero(card: CardInstance, card_view: Node3D) -> void:
 	_lesson = int(_tutorial.frame_index) if is_instance_valid(_tutorial) and _tutorial.active else -1
 	if _lesson >= 0 and (_lesson not in [10,11,39,40] or card.owner_id != _controller.local_player_id):
 		return
+	_card = card
 	_equipped.clear()
 	if _lesson < 0:
 		_equipped.assign(player.meta_skills)
@@ -71,6 +72,8 @@ func show_hero(card: CardInstance, card_view: Node3D) -> void:
 	for id in _equipped:
 		_add_skill(id)
 	_hint.text = "روی خشم بزن تا ببینی چه کار می‌کنه" if _lesson in [10,11] else ("روی خشم بزن و بعد فعالش کن" if _lesson >= 0 else "برای دیدن توضیحات، روی توانایی بزن")
+	_close.visible = _lesson not in [39,40]
+	_close.text = "بعدی" if _lesson >= 0 else "بستن"
 	_panel.hide()
 	_hint.show()
 	visible = true
@@ -102,7 +105,7 @@ func _add_skill(id: String) -> void:
 		button.texture_hover = load(path + "_focus.png")
 		button.texture_pressed = load(path + "_pressed.png")
 	else:
-		button.draw.connect(_draw_primary.bind(button))
+		button.draw.connect(draw_primary.bind(button, _hero_key))
 		button.mouse_entered.connect(button.queue_redraw)
 		button.mouse_exited.connect(button.queue_redraw)
 	button.pressed.connect(_select_skill.bind(id))
@@ -112,8 +115,8 @@ func _add_skill(id: String) -> void:
 	button.scale = Vector2.ONE * 0.65
 	button.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(button,"scale",Vector2.ONE,0.22)
 
-func _draw_primary(button: TextureButton) -> void:
-	var accent: Color = {"rostam":Color("ff6931"), "tahmineh":Color("57ceff"), "afrasiab":Color("97e745")}[_hero_key]
+static func draw_primary(button: TextureButton, hero_key: String) -> void:
+	var accent: Color = {"rostam":Color("ff6931"), "tahmineh":Color("57ceff"), "afrasiab":Color("97e745")}[hero_key]
 	var c := Vector2(54,54)
 	for radius in [54,50,45,41]:
 		var points := PackedVector2Array()
@@ -126,10 +129,10 @@ func _draw_primary(button: TextureButton) -> void:
 		"tahmineh":[[54,22],[82,32],[77,65],[54,87],[31,65],[26,32]],
 		"afrasiab":[[54,19],[78,57],[74,74],[54,86],[34,74],[30,57]]}
 	var symbol := PackedVector2Array()
-	for point in shapes[_hero_key]:
+	for point in shapes[hero_key]:
 		symbol.append(Vector2(point[0],point[1]))
 	button.draw_colored_polygon(symbol, Color.WHITE if button.is_hovered() else Color("fff3bc"))
-	if _hero_key != "rostam":
+	if hero_key != "rostam":
 		button.draw_circle(Vector2(54,55),11,accent.darkened(0.4))
 
 func _select_skill(id: String) -> void:
@@ -245,6 +248,10 @@ func _notify_tutorial(method: String) -> void:
 	if tutorial is Node and is_instance_valid(tutorial) and tutorial.has_method(method):
 		tutorial.call(method, _card)
 
+func _dismiss_free_inspection() -> void:
+	if _lesson < 0:
+		hide_popup()
+
 func hide_popup() -> void:
 	if visible and _lesson in [10,11] and _panel.visible and is_instance_valid(_tutorial) and _tutorial.frame_index == 11:
 		_notify_tutorial("notify_hero_details_closed")
@@ -268,7 +275,7 @@ func _build_ui() -> void:
 	black.bg_color = Color(0.0, 0.0, 0.0, 0.75)
 	for theme_name in ["normal", "hover", "pressed"]:
 		_shield.add_theme_stylebox_override(theme_name, black)
-	_shield.pressed.connect(hide_popup)
+	_shield.pressed.connect(_dismiss_free_inspection)
 	root.add_child(_shield)
 
 	_stage = Control.new()
@@ -358,16 +365,17 @@ func _build_ui() -> void:
 	_activate.pressed.connect(_on_activate)
 	actions.add_child(_activate)
 
-	var close := Button.new()
-	close.text = "بستن"
-	close.custom_minimum_size = Vector2(170, 68)
-	close.add_theme_font_size_override("font_size", 29)
-	close.pressed.connect(hide_popup)
-	actions.add_child(close)
+	_close = Button.new()
+	_close.focus_mode = Control.FOCUS_NONE
+	_close.text = "بستن"
+	_close.custom_minimum_size = Vector2(170, 68)
+	_close.add_theme_font_size_override("font_size", 29)
+	_close.pressed.connect(hide_popup)
+	actions.add_child(_close)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		hide_popup()
+		_dismiss_free_inspection()
 		get_viewport().set_input_as_handled()

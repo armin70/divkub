@@ -219,6 +219,9 @@ func _build_exit_confirmation() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var match_node := get_tree().get_first_node_in_group("match_controller")
+	if match_node and match_node.blocks_background_input():
+		return
 	# Fallback for the serialized HUD: even if another Control accidentally
 	# intercepts MenuButton's normal pressed signal, a direct press inside the
 	# visible button rectangle still opens the confirmation overlay.
